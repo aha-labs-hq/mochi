@@ -107,11 +107,24 @@ bun run site:deploy:release -- \
   --acceptance-record /absolute/evidence/Mochi-Acceptance-clean-arm.json
 ```
 
-The release deployment repeats the readback, builds the site from the same inputs and the configured download base, refuses to deploy unless the built `/download/` page links the published `Mochi.dmg`, and then deploys the Pages project. `site:deploy` remains the registration entry; no entry falls back to another, and all replace the live site, so do not run the registration entry once a download page is live.
+The release deployment repeats the readback, builds the site from the same inputs and the configured download base, refuses to deploy unless the built `/download/` page links the published `Mochi.dmg`, and then deploys the Pages project. `site:deploy` remains the registration entry; no entry falls back to another, and all replace the live site. Each refuses unless `site/published.json` already names what it deploys.
 
 Then check by hand: the actual browser download, architecture selection, minimum OS, limitations, support and privacy links, no private-source login dependency, and the narrow-screen page. Retain the original accepted candidate for recovery.
 
 The first update-capable base is 0.3.0 with installation contract 6. Older private installations require a reviewed offline transition; they are not silently upgraded. In-app check/download/install is implemented, but public feed publication remains blocked on the signed N-to-N+1 acceptance. No public feed is changed by building or verifying this source.
+
+## The website between releases
+
+`site/published.json` names the release mochi.host offers: its channel, its public directory and the SHA-256 of its `Mochi-Release.json`, or `null` for the beta application. Every merge into `main` [publishes the website](github-governance.md#website-publishing) with that release, whose facts come from the public record itself: the record's digest must match, its checksums must list the disk image, and the published files must answer anonymously with their exact representation and size. A website change therefore needs none of the private inputs, and cannot change the installer.
+
+A new release, or withdrawing one, keeps this order:
+
+1. Upload and read back the new release as above.
+2. On the branch of its pull request, commit the new `site/published.json`; a deployment attempted before that prints the exact file. Verify the branch.
+3. From that verified checkout, run `site:deploy:release` or `site:deploy:public-beta`, or `site:deploy` for `"release": null`.
+4. Merge. Publishing finds the live page already offering that installer, and goes ahead.
+
+Between steps 3 and 4, merging any other change refuses to publish instead of restoring the old installer. Merging before step 3 is refused the same way; run step 3 from `main`, then `bun run site:publish`.
 
 ## Human handoff
 

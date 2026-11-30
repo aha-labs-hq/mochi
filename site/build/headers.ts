@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { FILM_ORIGIN } from "../src/film.ts";
 
 /**
  * Cloudflare Pages response headers for the built site: the one place its
@@ -27,6 +28,8 @@ export function pagesHeaders(documents: string[]): string {
     ].join(" "),
     "connect-src 'self' https://cloudflareinsights.com https://analytics.ahrefs.com",
     "img-src 'self'",
+    // Only the launch film comes from elsewhere: Aha Labs' own media host.
+    `media-src 'self' ${FILM_ORIGIN}`,
     // React renders layout values as style attributes.
     "style-src 'self' 'unsafe-inline'",
     "object-src 'none'",
@@ -57,6 +60,9 @@ export function pagesHeaders(documents: string[]): string {
       path,
       "  Cache-Control: public, max-age=0, must-revalidate",
     ]),
+    // Its address never changes, so the edge must not keep an old picture.
+    "/og.png",
+    "  Cache-Control: no-cache",
     "/robots.txt",
     "  Cache-Control: no-cache",
     "/sitemap.xml",

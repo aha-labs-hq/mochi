@@ -4,6 +4,8 @@
  *   bun run site:build                          preview: issuer facts pending, noindex
  *   bun run site:build -- --publication <json>  temporary: real issuer, noindex
  *   bun run site:build -- --publication <json> --indexable  canonical domain: indexable
+ *   bun run site:build -- --published --indexable  mochi.host as it is now: the
+ *                                           installer in published.json, read from its public record
  *
  * The publication record is the same schema-1 file release staging consumes, so
  * the website and the published documents name one issuer, one download page
@@ -12,8 +14,8 @@
 import { cp, mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { dirname, extname, join, relative, resolve } from "node:path";
 import { parseArgs } from "node:util";
-import sharp from "sharp";
 import { build } from "vite";
+import { releaseDistribution } from "../../script/release_distribution.ts";
 import {
   type PublicationDetails,
   type PublicDocumentField,
@@ -27,11 +29,12 @@ import {
   type Publication,
   type SiteContext,
 } from "../src/context.ts";
-import { tagline } from "../src/facts.ts";
-import { entranceStage } from "../src/motion.ts";
 import { pagesHeaders } from "./headers.ts";
 import { INDEXNOW_KEY } from "./indexnow.ts";
+import { publishedRelease, readPublishedRelease } from "./published.ts";
 import { websiteRelease, websiteReleaseInput } from "./release.ts";
+import { shareImage } from "./share.ts";
+import { missingCharacters } from "./song.ts";
 
 const root = resolve(import.meta.dir, "..");
 const dist = join(root, "dist");
@@ -40,6 +43,7 @@ const { values } = parseArgs({
   args: Bun.argv.slice(2),
   options: {
     publication: { type: "string" },
+    published: { type: "boolean", default: false },
     indexable: { type: "boolean", default: false },
     "public-beta": { type: "boolean", default: false },
     "release-manifest": { type: "string" },
@@ -48,6 +52,17 @@ const { values } = parseArgs({
     "artifact-base-url": { type: "string" },
   },
 });
+// The live site is one fact: its own issuer record and its own release record.
+if (values.published) {
+  if (
+    Object.entries(values).some(
+      ([name, value]) =>
+        !["published", "indexable"].includes(name) && value !== false,
+    )
+  )
+    throw new Error("--published takes no release inputs of its own");
+  values.publication = join(root, "publication.json");
+}
 if (values.indexable && !values.publication)
   throw new Error(
     "Indexing requires reviewed publication details and the canonical domain",
@@ -100,6 +115,17 @@ const releaseInput = websiteReleaseInput(resolve(root, ".."), {
     : {}),
 });
 const accepted = releaseInput ? await websiteRelease(releaseInput) : null;
+const published = values.published ? await publishedRelease() : null;
+const release = published
+  ? (
+      await readPublishedRelease(
+        published,
+        (
+          await releaseDistribution()
+        ).downloads.baseUrl,
+      )
+    ).release
+  : (accepted?.release ?? null);
 const reviewed = await publication(values.publication, accepted?.details);
 const fields: Record<PublicDocumentField, string> = reviewed?.fields ?? {
   PUBLISHER_NAME: `（${PENDING}）`,
@@ -114,7 +140,7 @@ const document = async (name: string) =>
   );
 const site: SiteContext = {
   publication: reviewed?.facts ?? null,
-  release: accepted?.release ?? null,
+  release,
   indexable: values.indexable,
   documents: {
     guide: await document("quick-start.md"),
@@ -138,7 +164,15 @@ await build({
 });
 
 // Server-only sections own most pictures; keep their files, not their code.
-const media = new Set([".avif", ".webp", ".png", ".jpg", ".svg", ".woff2"]);
+const media = new Set([
+  ".avif",
+  ".webp",
+  ".png",
+  ".jpg",
+  ".svg",
+  ".woff2",
+  ".mp4",
+]);
 for (const file of await readdir(join(server, "assets")).catch(() => []))
   if (media.has(extname(file)))
     await cp(join(server, "assets", file), join(dist, "assets", file), {
@@ -215,48 +249,11 @@ function palette(name: string) {
   return value;
 }
 
-/**
- * The link preview: Mochi resting its paws on a card that names it. The text
- * is set in PingFang SC, which macOS provides to the build.
- */
-async function shareImage() {
-  const color = palette;
-  const [width, height, edge, catWidth] = [1200, 630, 392, 340];
-  const text = (
-    y: number,
-    size: number,
-    weight: number,
-    fill: string,
-    words: string,
-  ) =>
-    `<text x="${width / 2}" y="${y}" text-anchor="middle" font-family="PingFang SC" font-size="${size}" font-weight="${weight}" fill="${fill}">${words}</text>`;
-  const scene =
-    Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}">
-    <defs><filter id="s" x="-10%" y="-20%" width="120%" height="160%"><feGaussianBlur stdDeviation="22"/></filter></defs>
-    <rect width="${width}" height="${height}" fill="${color("surface")}"/>
-    <rect x="186" y="${edge + 26}" width="828" height="320" rx="28" fill="#000" opacity="0.10" filter="url(#s)"/>
-    <rect x="170" y="${edge}" width="860" height="320" rx="28" fill="${color("card")}"/>
-    ${text(edge + 112, 60, 600, color("ink"), "Mochi 麻薯")}
-    ${text(edge + 176, 34, 400, color("muted"), tagline)}
-  </svg>`);
-  const { rootSize, rootY, bodyBottom } = entranceStage;
-  const ratio = catWidth / rootSize;
-  const cat = await sharp(
-    join(root, "../controlApp/Resources/MochiCompanion.png"),
-  )
-    .resize({ width: catWidth })
-    .toBuffer();
-  return sharp(scene)
-    .composite([
-      {
-        input: cat,
-        left: Math.round(width / 2 - catWidth / 2),
-        top: Math.round(edge - (bodyBottom - rootY) * ratio),
-      },
-    ])
-    .png({ compressionLevel: 9 })
-    .toBuffer();
-}
+const unset = await missingCharacters(documents);
+if (unset.length)
+  throw new Error(
+    `The display face lacks ${unset.join("")}. Recut it: bun run site:song -- <folder of @fontsource/noto-serif-sc>`,
+  );
 console.log(
   `Website ${site.indexable ? "indexable" : "noindex"} build: ${pages.length} pages in ${relative(process.cwd(), dist)}`,
 );

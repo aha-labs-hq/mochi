@@ -9,13 +9,13 @@ export function Insight() {
   const article = superagentArticle;
   return (
     <Shell>
-      <article className="site-container py-16 md:py-24">
-        <div className="mx-auto max-w-[680px]">
+      <article className="site-container reading">
+        <div className="reading-measure">
           <header className="mb-10">
             <p className="mb-5 text-caption text-muted">
               {article.articleSection}
             </p>
-            <h1 className="section-title">
+            <h1 className="font-song page-title">
               {article.headingPhrases.map((phrase) => (
                 <span key={phrase} className="inline-block max-w-full">
                   {phrase}
@@ -41,7 +41,7 @@ export function Insight() {
               alt={article.image.alt}
               sizes="(min-width: 768px) 680px, calc(100vw - 40px)"
               priority
-              className="h-auto w-full rounded-xl"
+              className="h-auto w-full rounded-[20px]"
             />
             <figcaption className="mt-3 text-caption text-muted">
               讨论、决定和进展，留在同一份上下文里。
@@ -54,7 +54,7 @@ export function Insight() {
                 picture={continuity}
                 alt="一根蓝色线将聊天气泡、确认标记和项目册连起来，麻薯守在册子旁"
                 sizes="(min-width: 768px) 680px, calc(100vw - 40px)"
-                className="h-auto w-full rounded-xl"
+                className="h-auto w-full rounded-[20px]"
               />
               <figcaption className="mt-3 text-caption text-muted">
                 换一个同事来问，也能接着往下走。

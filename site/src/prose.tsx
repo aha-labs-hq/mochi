@@ -1,6 +1,7 @@
 import Markdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { PENDING, PENDING_LINK } from "./context.ts";
+import { Clauses } from "./ui.tsx";
 
 /* Public documents link to each other by their published file names. */
 const routes: Record<string, string> = {
@@ -9,9 +10,13 @@ const routes: Record<string, string> = {
 };
 
 const components: Components = {
-  h1: ({ children }) => <h1 className="phrase section-title">{children}</h1>,
+  h1: ({ children }) => (
+    <h1 className="font-song page-title">
+      {typeof children === "string" ? <Clauses text={children} /> : children}
+    </h1>
+  ),
   h2: ({ children }) => (
-    <h2 className="mt-14 mb-4 text-title font-semibold">{children}</h2>
+    <h2 className="mt-16 mb-4 text-title font-semibold">{children}</h2>
   ),
   h3: ({ children }) => (
     <h3 className="mt-8 mb-3 text-[17px] leading-7 font-semibold">
@@ -58,7 +63,7 @@ const components: Components = {
 /** Long-form reading for the published user documents. */
 export function Prose({ markdown }: { markdown: string }) {
   return (
-    <div className="text-base leading-[1.9] [&>h1:first-child]:mb-8">
+    <div className="text-body leading-[1.95] [&>h1:first-child]:mb-9">
       <Markdown remarkPlugins={[remarkGfm]} components={components}>
         {markdown}
       </Markdown>

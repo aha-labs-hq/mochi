@@ -277,7 +277,7 @@ interface CandidateArtifact {
   sizeBytes: number;
 }
 
-interface CandidateManifest {
+export interface CandidateManifest {
   schemaVersion: 4;
   sourceRevision: string;
   productVersion: string;
@@ -532,6 +532,19 @@ export async function verifyReleaseAcceptance(input: {
 export async function loadReleaseCandidate(path: string): Promise<{ manifest: CandidateManifest; manifestSha256: string }> {
   if (basename(path) !== CANDIDATE_MANIFEST_NAME) throw new Error(`candidate manifest must be ${CANDIDATE_MANIFEST_NAME}`);
   const source = await boundedRead(path, "candidate manifest");
+  const manifest = parseReleaseCandidate(source);
+  await verifyFiles(dirname(path), manifest.artifacts.map((artifact) => ({
+    kind: "operatorRecord",
+    path: artifact.filename,
+    sha256: artifact.sha256,
+    sizeBytes: artifact.sizeBytes,
+  })), "candidate artifact");
+  return { manifest, manifestSha256: sha256(source) };
+}
+
+/** A candidate record by itself, without the artifacts it names. */
+export function parseReleaseCandidate(source: Buffer): CandidateManifest {
+  if (source.byteLength > MAXIMUM_RECORD_BYTES) throw new Error("candidate manifest is too large");
   const value = JSON.parse(source.toString("utf8")) as unknown;
   if (!CandidateValidator.Check(value)) throw new Error("candidate manifest does not match schema 4");
   const manifest = value as CandidateManifest;
@@ -542,13 +555,7 @@ export async function loadReleaseCandidate(path: string): Promise<{ manifest: Ca
     const expected = ARTIFACTS.find(({ role }) => role === artifact.role)!;
     if (artifact.filename !== expected.filename) throw new Error(`${artifact.role} must be ${expected.filename}`);
   }
-  await verifyFiles(dirname(path), manifest.artifacts.map((artifact) => ({
-    kind: "operatorRecord",
-    path: artifact.filename,
-    sha256: artifact.sha256,
-    sizeBytes: artifact.sizeBytes,
-  })), "candidate artifact");
-  return { manifest, manifestSha256: sha256(source) };
+  return manifest;
 }
 
 function parseAcceptanceRecord(value: unknown): AcceptanceRecord {

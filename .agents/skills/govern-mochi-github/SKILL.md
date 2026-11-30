@@ -37,7 +37,7 @@ Start new isolated work from the intended current base unless the user names ano
 
 ## Verify once at the right boundary
 
-Mochi uses local verification, not paid hosted CI. Keep the Actions spending budget at zero; do not enable paid use, change repository visibility, dispatch hosted jobs, or install a self-hosted runner without an explicit request. The workflow is manual-only and is not a merge prerequisite.
+Mochi uses local verification, not paid hosted CI. Keep the Actions spending budget at zero; do not enable paid use, change repository visibility, dispatch hosted jobs, or install a self-hosted runner without an explicit request. The workflow is manual-only and is not a merge prerequisite. `github:merge` publishes the website after the merge and never changes which installer it offers; a publication that fails is repeated with `bun run site:publish`, never by merging again. See `docs/github-governance.md`, Website publishing.
 
 During implementation, run focused checks. Before integration, commit the intended diff and run `bun run verify` once for the exact candidate. It runs `script/verify_suite.sh` from a clean detached clone, retains SHA/tree/toolchain/result and the hashed log under the Git common directory's `mochi-verification/` (pruning runs older than 14 days except each referenced tree's newest pass), then removes only its own temporary checkout. It does not launch/install Mochi or modify live services. Copy the commit, result and relevant evidence into the PR; local-only log paths are not remotely accessible proof. Never fabricate an Actions success or reuse evidence for a different tree. If the base advances, resolve/rebase and verify the new candidate before merging.
 

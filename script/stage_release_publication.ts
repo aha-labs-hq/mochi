@@ -4,7 +4,7 @@ import { createReadStream } from "node:fs";
 import { chmod, copyFile, lstat, mkdtemp, readdir, readFile, realpath, rename, rm, stat, writeFile } from "node:fs/promises";
 import { basename, isAbsolute, join, relative, resolve } from "node:path";
 import { isIP } from "node:net";
-import { loadReleaseCandidate, publicBetaFailures, verifyReleaseAcceptance } from "./release_acceptance.ts";
+import { type CandidateManifest, loadReleaseCandidate, publicBetaFailures, verifyReleaseAcceptance } from "./release_acceptance.ts";
 import { requirePassedVerification, verificationEnvironment } from "./verify.ts";
 
 export interface PublicationDetails {
@@ -128,9 +128,16 @@ export async function validateReleasePublication(input: ReleasePublicationInput)
   if (!metadata.isFile() || metadata.isSymbolicLink() || metadata.size > 16 * 1024)
     throw new Error("Publication details must be a bounded regular file");
   const details = parsePublicationDetails(JSON.parse(await readFile(input.publicationDetailsPath, "utf8")) as unknown);
-  const channelName = input.channel === "public-beta" ? "-beta" : "";
   return { root, git, manifest, manifestSha256, details, channel: input.channel,
-    directoryName: `Mochi-${manifest.productVersion}${channelName}-${manifest.architecture}-${manifestSha256.slice(0, 16)}` };
+    directoryName: publicationDirectoryName(manifest, manifestSha256, input.channel) };
+}
+
+/** The one name of a candidate's public directory; its digest is the record's own. */
+export function publicationDirectoryName(
+  manifest: Pick<CandidateManifest, "productVersion" | "architecture">, manifestSha256: string, channel: PublicationChannel,
+): string {
+  const channelName = channel === "public-beta" ? "-beta" : "";
+  return `Mochi-${manifest.productVersion}${channelName}-${manifest.architecture}-${manifestSha256.slice(0, 16)}`;
 }
 
 type ValidatedPublication = Awaited<ReturnType<typeof validateReleasePublication>>;

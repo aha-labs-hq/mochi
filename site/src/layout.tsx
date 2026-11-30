@@ -33,6 +33,7 @@ function Wordmark({ priority = false }: { priority?: boolean }) {
 
 /** Product discovery and help; specialist resources remain in the footer. */
 const navigation = [
+  ["短片", "/#film"],
   ["功能", "/#roles"],
   ["使用指南", "/start/"],
   ["常见问题", "/faq/"],
@@ -43,34 +44,38 @@ function SourceLink({ inMenu = false }: { inMenu?: boolean }) {
     <a
       href={repositoryUrl}
       className={cn(
-        "items-center gap-2 rounded-lg bg-ink/[0.055] px-3 text-small font-medium text-ink transition-colors hover:bg-ink/[0.1]",
-        inMenu ? "flex min-h-11" : "hidden min-h-10 md:inline-flex",
+        inMenu
+          ? "flex h-11 items-center gap-2 rounded-xl px-3 text-[15px] transition-colors hover:bg-note"
+          : "bar-link hidden size-10 items-center justify-center rounded-full md:inline-flex",
       )}
     >
-      <BrandMark name="github" className="size-[18px] shrink-0" />
-      GitHub
+      <BrandMark
+        name="github"
+        className={cn("size-[18px] shrink-0", !inMenu && "bar-mark")}
+      />
+      <span className={cn(!inMenu && "sr-only")}>GitHub</span>
     </a>
   );
 }
 
-function Header() {
+/** What lies behind the header: paper, a dark surface, or the film itself. */
+type Tone = "paper" | "night" | "film";
+
+function Header({ tone }: { tone: Tone }) {
   return (
-    <header
-      data-header
-      className="sticky top-0 z-30 bg-surface/92 backdrop-blur-xl backdrop-saturate-150"
-    >
-      <div className="site-container flex min-h-16 items-center justify-between gap-2 max-sm:px-4 sm:gap-6">
+    <header data-header data-tone={tone} className="site-header">
+      <div className="site-container flex min-h-16 items-center justify-between gap-2 max-sm:px-4 sm:gap-6 md:min-h-18">
         <Wordmark priority />
         <nav
           aria-label="主导航"
           className="relative flex items-center gap-1 sm:gap-2"
         >
-          <div className="mr-3 hidden items-center gap-1 md:flex lg:mr-6 lg:gap-2">
+          <div className="mr-2 hidden items-center md:flex lg:mr-5 lg:gap-2">
             {navigation.map(([label, href]) => (
               <a
                 key={href}
                 href={href}
-                className="inline-flex min-h-10 items-center rounded-lg px-2 text-small text-muted transition-colors hover:text-ink lg:px-3"
+                className="bar-link inline-flex min-h-10 items-center rounded-full px-3 text-small lg:px-4"
               >
                 {label}
               </a>
@@ -81,7 +86,7 @@ function Header() {
           <details data-menu className="group md:hidden">
             <summary
               data-menu-toggle
-              className="flex size-9 cursor-pointer list-none items-center justify-center rounded-lg text-ink transition-colors group-open:bg-note sm:size-10 [&::-webkit-details-marker]:hidden"
+              className="bar-link flex size-10 cursor-pointer list-none items-center justify-center rounded-full [&::-webkit-details-marker]:hidden"
             >
               <span className="sr-only">菜单</span>
               <svg
@@ -101,12 +106,12 @@ function Header() {
                 />
               </svg>
             </summary>
-            <ul className="absolute top-12 right-0 w-56 rounded-xl bg-card p-2 shadow-card">
+            <ul className="absolute top-13 right-0 w-56 rounded-2xl bg-card p-2 text-ink shadow-card">
               {navigation.map(([label, href]) => (
                 <li key={href}>
                   <a
                     href={href}
-                    className="flex h-11 items-center rounded-lg px-3 text-[15px] transition-colors hover:bg-note"
+                    className="flex h-11 items-center rounded-xl px-3 text-[15px] transition-colors hover:bg-note"
                   >
                     {label}
                   </a>
@@ -155,11 +160,11 @@ function Footer() {
     ],
   ];
   return (
-    <footer className="overflow-hidden bg-card">
-      <div className="site-container site-grid gap-y-12 py-16">
+    <footer data-tone="night" className="night site-footer">
+      <div className="site-container site-grid gap-y-14 pt-20 pb-16 md:pt-28">
         <div className="col-span-4 md:col-span-5">
           <Wordmark />
-          <p className="mt-4 max-w-[22em] text-small text-muted">{tagline}</p>
+          <p className="mt-5 max-w-[22em] text-small text-muted">{tagline}</p>
         </div>
         <nav
           aria-label="页脚"
@@ -167,14 +172,14 @@ function Footer() {
         >
           {groups.map(([title, links]) => (
             <div key={title}>
-              <p className="mb-3 text-caption text-muted">{title}</p>
-              <ul className="space-y-2 text-small">
+              <p className="mb-4 text-caption text-muted">{title}</p>
+              <ul className="space-y-2.5 text-small">
                 {links.map(([label, href]) => (
                   <li key={label}>
                     {href ? (
                       <a
                         href={href}
-                        className="transition-colors hover:text-primary"
+                        className="transition-opacity hover:opacity-70"
                       >
                         {label}
                       </a>
@@ -190,11 +195,11 @@ function Footer() {
           ))}
         </nav>
       </div>
-      <div className="site-container flex flex-wrap items-center justify-between gap-x-6 gap-y-3 py-6 text-caption text-muted">
+      <div className="site-container flex flex-wrap items-center justify-between gap-x-6 gap-y-3 pt-4 pb-10 text-caption text-muted">
         <p className="flex flex-wrap items-center gap-x-4 gap-y-2">
           <a
             href={maker.url}
-            className="inline-flex items-center gap-2.5 text-ink transition-colors hover:text-primary"
+            className="inline-flex items-center gap-2.5 text-wool transition-opacity hover:opacity-70"
           >
             {/* The brand's smiling ring; 40 px is its smallest size. */}
             <img
@@ -204,7 +209,7 @@ function Footer() {
               height={40}
               loading="lazy"
               decoding="async"
-              className="size-10"
+              className="maker-ring size-10 invert"
             />
             {maker.name} 出品
           </a>
@@ -216,10 +221,6 @@ function Footer() {
         </p>
         {!publication && <p>预览版本 · 不会被搜索引擎收录</p>}
       </div>
-      <div
-        aria-hidden
-        className="pointer-events-none -mt-[0.18em] -mb-[0.24em] text-center font-brand text-[clamp(112px,24vw,340px)] leading-none font-semibold tracking-[-0.04em] text-ink/[0.045] select-none after:content-['Mochi']"
-      />
     </footer>
   );
 }
@@ -227,9 +228,12 @@ function Footer() {
 export function Shell({
   children,
   className,
+  tone = "paper",
 }: {
   children: ReactNode;
   className?: string;
+  /** What the header stands over when the page opens. */
+  tone?: Tone;
 }) {
   return (
     <>
@@ -239,8 +243,12 @@ export function Shell({
       >
         跳到正文
       </a>
-      <Header />
-      <main id="main" tabIndex={-1} className={cn(className)}>
+      <Header tone={tone} />
+      <main
+        id="main"
+        tabIndex={-1}
+        className={cn(tone === "film" && "under-header", className)}
+      >
         {children}
       </main>
       <Footer />

@@ -1,0 +1,26 @@
+{
+  "arrival": {
+    "film": "a2313f69b4acd7b065dbdd856625095c4ea0c1b645809d8dae8a51a978021bf3",
+    "from": 36.4,
+    "to": 44.6,
+    "mp4Sha256": "a34453e82ba28df1818c9e4c0e7746e49828e17ab5380c1a2df9d7313dd882df"
+  },
+  "night": {
+    "film": "a2313f69b4acd7b065dbdd856625095c4ea0c1b645809d8dae8a51a978021bf3",
+    "from": 73,
+    "to": 77.97,
+    "mp4Sha256": "aaaead692c704e24330e7bcc811bdb44358d54913416747504f4d2423ba76d17"
+  },
+  "arrival-tall": {
+    "film": "4441f4a6133797b85cf7464402fd82b3f0f5a61ba2e973c45050a0c7165633ed",
+    "from": 12.1,
+    "to": 15.5,
+    "mp4Sha256": "b343285b71e13e79e132ad8a0f6c59c67575b141fd88a7aa5486b182a1a4503b"
+  },
+  "night-tall": {
+    "film": "4441f4a6133797b85cf7464402fd82b3f0f5a61ba2e973c45050a0c7165633ed",
+    "from": 34.7,
+    "to": 38.27,
+    "mp4Sha256": "07a138e2156ffb26d69eadb1453bd985aaaa88d4d48e0cf0e97068f35d0515b1"
+  }
+}

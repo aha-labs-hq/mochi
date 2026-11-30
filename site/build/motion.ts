@@ -3,6 +3,7 @@
  * same lossless frames, re-encoded for browsers.
  *
  *   bun run site:motion
+ *   bun run site:motion -- mov   only Safari's encodes, leaving the others
  *
  * Safari plays HEVC with alpha; Chromium and Firefox play VP9 with alpha.
  * `src/media/motion.json` records each source and output digest; the website
@@ -31,11 +32,17 @@ function ffmpeg(args: string[]) {
   if (run.exitCode !== 0) throw new Error(`ffmpeg failed: ${args.at(-1)}`);
 }
 
+const only = process.argv[2];
+if (only && only !== "mov") throw new Error(`Unknown format ${only}`);
+
 // Encoder settings, shared by every clip.
 const VP9_ALPHA =
   "-c:v libvpx-vp9 -pix_fmt yuva420p -b:v 0 -crf 30 -deadline good -cpu-used 1 -row-mt 1".split(
     " ",
   );
+// Apple composites HEVC as premultiplied. Straight frames leave a bright,
+// broken edge on anything darker than paper, so they are premultiplied first.
+const PREMULTIPLIED = ["-vf", "premultiply=inplace=1"];
 const HEVC_ALPHA =
   "-c:v hevc_videotoolbox -allow_sw 1 -alpha_quality 0.8 -q:v 62 -tag:v hvc1 -pix_fmt bgra -movflags +faststart".split(
     " ",
@@ -67,8 +74,13 @@ for (const [name, clip] of Object.entries(clips)) {
       join(frames, "%03d.png"),
       "-an",
     ];
-    ffmpeg([...input, ...VP9_ALPHA, join(media, `${name}.webm`)]);
-    ffmpeg([...input, ...HEVC_ALPHA, join(media, `${name}.mov`)]);
+    if (!only) ffmpeg([...input, ...VP9_ALPHA, join(media, `${name}.webm`)]);
+    ffmpeg([
+      ...input,
+      ...PREMULTIPLIED,
+      ...HEVC_ALPHA,
+      join(media, `${name}.mov`),
+    ]);
   } finally {
     await rm(frames, { recursive: true, force: true });
   }

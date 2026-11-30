@@ -1,3 +1,4 @@
+import type { CandidateManifest } from "../../script/release_acceptance.ts";
 import {
   type PublicationChannel,
   type PublicationDetails,
@@ -62,10 +63,23 @@ export async function websiteRelease(
   const base = artifactBase(input.artifactBaseUrl);
   const { manifest, directoryName, details } =
     await validateReleasePublication(input);
+  return {
+    release: siteRelease(manifest, input.channel, directoryName, base),
+    details,
+  };
+}
+
+/** What the download page says about one candidate and where it links. */
+export function siteRelease(
+  manifest: CandidateManifest,
+  channel: PublicationChannel,
+  directoryName: string,
+  base: URL,
+): SiteRelease {
   const url = (filename: string) =>
     new URL(`${directoryName}/${filename}`, base).toString();
-  const release: SiteRelease = {
-    channel: input.channel,
+  return {
+    channel,
     productVersion: manifest.productVersion,
     architecture: manifest.architecture,
     minimumMacOS: manifest.minimumMacOS,
@@ -80,10 +94,9 @@ export async function websiteRelease(
     notesUrl: url("RELEASE_NOTES.md"),
     checksumsUrl: url("SHA256SUMS.txt"),
   };
-  return { release, details };
 }
 
-function artifactBase(text: string): URL {
+export function artifactBase(text: string): URL {
   const base = publicHttpsAddress(text, "Artifact base URL");
   if (!base.pathname.endsWith("/") || base.search || base.hash)
     throw new Error(

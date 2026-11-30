@@ -17,12 +17,13 @@ const LIFT = 0.2;
 type Scene = "waiting" | "performing" | "landed" | "still";
 
 /**
- * The hero: an example conversation on a warm card, and Mochi's approved
- * entrance landing on its edge. The video clock owns the acting and the
- * spatial arc; the example stays readable while it arrives. Once
+ * The answer: an example conversation on a warm card, and Mochi's approved
+ * entrance landing on its edge as the reader reaches it. The video clock owns
+ * the acting and the spatial arc; the example stays readable throughout. Once
  * landed, Mochi can be petted: it plays the companion's own idle gesture.
  */
 export function HeroStage({ stage }: { stage: EntranceStage }) {
+  const scope = useRef<HTMLDivElement>(null);
   const actor = useRef<HTMLDivElement>(null);
   const entrance = useRef<HTMLVideoElement>(null);
   const pet = useRef<HTMLVideoElement>(null);
@@ -51,8 +52,7 @@ export function HeroStage({ stage }: { stage: EntranceStage }) {
       body.style.transform = "";
       setScene("still");
     };
-    // A slow network or a refused autoplay still ends on a landed Mochi.
-    const patience = window.setTimeout(still, 4000);
+    let patience = 0;
     const place = () => {
       const scale = body.offsetWidth / stage.size;
       const position = node.currentTime * stage.framesPerSecond;
@@ -77,12 +77,35 @@ export function HeroStage({ stage }: { stage: EntranceStage }) {
         frame = requestAnimationFrame(place);
       }, still);
     };
+    // Fetched as the reader approaches, performed once they can watch it.
+    const near = new IntersectionObserver(
+      ([entry]) => {
+        if (!entry?.isIntersecting) return;
+        near.disconnect();
+        node.preload = "auto";
+        node.load();
+      },
+      { rootMargin: "900px 0px" },
+    );
+    const seen = new IntersectionObserver(
+      ([entry]) => {
+        if (!entry?.isIntersecting) return;
+        seen.disconnect();
+        // A slow network or a refused autoplay still ends on a landed Mochi.
+        patience = window.setTimeout(still, 4000);
+        if (node.readyState >= HTMLMediaElement.HAVE_ENOUGH_DATA) begin();
+        else node.addEventListener("canplaythrough", begin, { once: true });
+      },
+      { rootMargin: "0px 0px -22% 0px" },
+    );
     place();
-    if (node.readyState >= HTMLMediaElement.HAVE_ENOUGH_DATA) begin();
-    else node.addEventListener("canplaythrough", begin, { once: true });
+    near.observe(scope.current!);
+    seen.observe(scope.current!);
     node.addEventListener("error", still, { once: true });
     return () => {
       done = true;
+      near.disconnect();
+      seen.disconnect();
       window.clearTimeout(patience);
       cancelAnimationFrame(frame);
     };
@@ -110,10 +133,11 @@ export function HeroStage({ stage }: { stage: EntranceStage }) {
   } as CSSProperties;
   return (
     <div
+      ref={scope}
       data-hero-stage
       data-scene={scene}
       style={geometry}
-      className="relative [--perch:60%] [--stage:230px] md:[--stage:260px]"
+      className="relative min-w-0 [--perch:62%] [--stage:230px] md:[--stage:300px]"
     >
       <div
         ref={actor}
@@ -129,6 +153,7 @@ export function HeroStage({ stage }: { stage: EntranceStage }) {
             <Clip
               name="entrance"
               ref={entrance}
+              preload="none"
               className={cn(
                 "absolute inset-0 size-full",
                 (scene === "waiting" || petting) && "opacity-0",
@@ -153,7 +178,6 @@ export function HeroStage({ stage }: { stage: EntranceStage }) {
               alt=""
               sizes="(min-width: 768px) 228px, 168px"
               className="h-auto w-full"
-              priority
             />
           </div>
         )}
@@ -193,7 +217,7 @@ export function HeroStage({ stage }: { stage: EntranceStage }) {
       <Conversation
         thread={threads.hero}
         playback="none"
-        className="hero-conversation relative z-1 rounded-[24px] bg-card px-4 pt-5 pb-6 shadow-card md:px-6 md:pt-6"
+        className="hero-conversation relative z-1 rounded-[28px] bg-card px-4 pt-6 pb-7 text-ink shadow-card md:px-8 md:pt-8 md:pb-9"
       >
         <header className="mb-5">
           <p className="mb-2 text-caption text-muted">示例对话</p>

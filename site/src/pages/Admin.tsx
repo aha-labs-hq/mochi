@@ -107,7 +107,7 @@ export function Admin() {
           <p className="mb-5 text-small text-muted">
             写给飞书管理员与 GitHub 组织所有者
           </p>
-          <h1 className="phrase section-title">给管理员的说明</h1>
+          <h1 className="phrase font-song page-title">给管理员的说明</h1>
           <p className="mt-6 text-lead text-muted">
             团队里有人想把麻薯请进飞书群，需要你批准。这一页说明它会申请哪些权限、数据去哪里、怎么撤销，读完就能判断。
           </p>

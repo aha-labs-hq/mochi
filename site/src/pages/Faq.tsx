@@ -1,7 +1,7 @@
 import { faq } from "../faq.ts";
 import { Shell } from "../layout.tsx";
 import { Prose } from "../prose.tsx";
-import { DownloadAction } from "../ui.tsx";
+import { DownloadAction, Route } from "../ui.tsx";
 
 const markdown = `# Mochi 常见问题
 
@@ -13,25 +13,20 @@ ${faq.map(([question, answer]) => `## ${question}\n\n${answer}`).join("\n\n")}`;
 export function Faq() {
   return (
     <Shell>
-      <article className="site-container py-16 md:py-24">
-        <div className="mx-auto max-w-[680px]">
+      <article className="site-container reading">
+        <div className="reading-measure">
           <Prose markdown={markdown} />
-          <section className="mt-14 pt-8">
-            <h2 className="mb-4 text-title font-semibold">
+          <section className="reading-end">
+            <h2 className="mb-3 text-title font-semibold">
               还想先看看它怎么工作
             </h2>
-            <p className="mb-6 text-muted">
+            <p className="mb-8 text-muted">
               每篇实际用法都从一个场景出发，说明怎么开始和它做不到什么。
             </p>
-            <DownloadAction />
-            <p className="mt-6">
-              <a
-                className="text-primary underline underline-offset-4"
-                href="/workflows/"
-              >
-                看看实际用法
-              </a>
-            </p>
+            <div className="flex flex-wrap items-center gap-x-7 gap-y-4">
+              <DownloadAction />
+              <Route href="/workflows/">看看实际用法</Route>
+            </div>
           </section>
         </div>
       </article>

@@ -1,11 +1,77 @@
 import "./site.css";
 import type { ComponentType } from "react";
 
-// The header settles onto the page once the reader leaves the first view.
-const scrolled = () =>
-  document.documentElement.toggleAttribute("data-scrolled", scrollY > 8);
-addEventListener("scroll", scrolled, { passive: true });
-scrolled();
+import { opening } from "./opening.ts";
+import { arrivals, finale, settlePictures } from "./shots.ts";
+import { theater } from "./theater.ts";
+
+const root = document.documentElement;
+
+// The header is clear over the first view, steps aside while the reader moves
+// on, returns when they turn back, and takes the tone of whatever lies behind
+// it. The browser's own chrome keeps the tone the page opens in.
+const header = document.querySelector<HTMLElement>("[data-header]");
+if (document.querySelector(".under-header"))
+  document
+    .querySelector('meta[name="theme-color"]')
+    ?.setAttribute("content", "#0b1629");
+let settling = 0;
+let turned = scrollY;
+let previous = scrollY;
+const settle = () => {
+  settling = 0;
+  const y = Math.max(0, scrollY);
+  root.toggleAttribute("data-scrolled", y > 8);
+  if (!header) return;
+  // A few points of drift are not a change of mind.
+  if (Math.sign(y - previous) !== Math.sign(previous - turned))
+    turned = previous;
+  if (y < 120 || y - turned < -24) header.removeAttribute("data-aside");
+  else if (y - turned > 48 && !header.matches(":focus-within, :has([open])"))
+    header.setAttribute("data-aside", "");
+  previous = y;
+  const line = header.offsetHeight / 2;
+  // What is drawn there, not what merely lies there under something else.
+  const behind = document
+    .elementsFromPoint(innerWidth / 2, line)
+    .find((node) => !header.contains(node) && node !== root);
+  // A page that is not on screen yet has nothing to hit: it keeps its tone.
+  if (!behind || behind === document.body) return;
+  const tone =
+    behind.closest<HTMLElement>("[data-tone]")?.dataset.tone ?? "paper";
+  if (header.dataset.tone !== tone) header.dataset.tone = tone;
+};
+const resettle = () => {
+  if (!settling) settling = requestAnimationFrame(settle);
+};
+addEventListener("scroll", resettle, { passive: true });
+addEventListener("resize", resettle, { passive: true });
+addEventListener("pageshow", resettle);
+settle();
+
+settlePictures();
+arrivals();
+
+// The launch film: its city to fly through, its last scene, and the film itself.
+const track = document.querySelector<HTMLElement>("[data-opening]");
+if (track) opening(track);
+const last = document.querySelector<HTMLElement>("[data-finale]");
+if (last) finale(last);
+const screen = document.querySelector<HTMLDialogElement>("[data-theater]");
+if (screen) theater(screen);
+
+// A scene that the next one slides over needs to know its own height.
+for (const under of document.querySelectorAll<HTMLElement>("[data-under]"))
+  new ResizeObserver(() =>
+    under.style.setProperty("--tall", `${under.offsetHeight}px`),
+  ).observe(under);
+
+// Until everything has its first place, nothing moves to it.
+requestAnimationFrame(() =>
+  requestAnimationFrame(() => root.setAttribute("data-ready", "")),
+);
+// A page opened in the background has no frames to wait for.
+window.setTimeout(() => root.setAttribute("data-ready", ""), 400);
 
 // The phone menu closes once the reader picks a place or turns elsewhere.
 const menu = document.querySelector<HTMLDetailsElement>("[data-menu]");
@@ -24,25 +90,6 @@ if (menu) {
     close();
     menu.querySelector("summary")?.focus();
   });
-}
-
-// Sections settle into place once as they enter the reader's view;
-// `data-observe` marks scenes that choreograph their own arrival.
-const pending = document.querySelectorAll<HTMLElement>(
-  "[data-reveal], [data-observe]",
-);
-if (pending.length) {
-  const observer = new IntersectionObserver(
-    (entries) => {
-      for (const entry of entries)
-        if (entry.isIntersecting) {
-          (entry.target as HTMLElement).dataset.shown = "";
-          observer.unobserve(entry.target);
-        }
-    },
-    { rootMargin: "0px 0px -8% 0px", threshold: 0.12 },
-  );
-  for (const node of pending) observer.observe(node);
 }
 
 // React loads only on pages that have something to interact with. Keep the

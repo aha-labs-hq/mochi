@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 1,
+  "release": {
+    "channel": "public-beta",
+    "directory": "Mochi-0.3.4-beta-arm64-ac0c1faf989acc60",
+    "manifestSha256": "ac0c1faf989acc6006ce3d57d02ca7c981e9aacf38087b3fb61c4c67df4092af"
+  }
+}

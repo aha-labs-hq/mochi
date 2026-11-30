@@ -189,7 +189,7 @@ export async function mergePullRequest(input: {
   };
 }
 
-/** A merge is done whatever follows; a website that did not publish says so and how to repeat it. */
+/** A merge is done whatever follows; a publication that did not finish says so and how to repeat it. */
 export async function publishMerged(
   merged: Pick<MergeResult, "number">,
   publish: () => Promise<unknown>,
@@ -198,7 +198,7 @@ export async function publishMerged(
     await publish();
   } catch (error) {
     throw new Error(
-      `PR #${merged.number} is merged, but mochi.host was not published: ${
+      `PR #${merged.number} is merged, but publishing mochi.host did not finish: ${
         error instanceof Error ? error.message : String(error)
       }\nThe live site is as it was or as the message says. Fix the cause, then run: bun run site:publish`,
     );

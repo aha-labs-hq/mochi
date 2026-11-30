@@ -80,9 +80,15 @@ function pages(live: Record<string, string>) {
     host: string,
     path: string,
     response: Response,
+    address: string,
   ) => Response | undefined = (_host, _path, response) => response;
   let next: Record<string, string> = SITE;
-  const requests: Array<{ url: string; init: RequestInit | undefined }> = [];
+  const requests: Array<{
+    url: string;
+    init: RequestInit | undefined;
+    /** How many deployments came before it. */
+    after: number;
+  }> = [];
   return {
     deployments,
     requests,
@@ -104,7 +110,7 @@ function pages(live: Record<string, string>) {
         pause: async () => {},
         log: (line: string) => lines.push(line),
         get: (async (target: string, init?: RequestInit) => {
-          requests.push({ url: target, init });
+          requests.push({ url: target, init, after: deployments.length });
           const url = new URL(target);
           const files = sites.get(url.host);
           if (!files) throw new Error(`unexpected host ${url.host}`);
@@ -116,7 +122,7 @@ function pages(live: Record<string, string>) {
             files[path] === undefined
               ? new Response(files["404.html"], { status: 404, headers })
               : new Response(files[path], { headers });
-          const answer = serve(url.host, url.pathname, response);
+          const answer = serve(url.host, url.pathname, response, url.href);
           if (!answer) throw new Error("connection reset");
           return answer;
         }) as unknown as typeof fetch,
@@ -151,14 +157,18 @@ describe("publishing the website from main", () => {
     expect(await deployBuiltSite(site, DMG, host)).toBe("deployed");
     expect(project.deployments).toEqual(["site-check", "main"]);
     expect(host.lines.join()).toContain("The one before it is before");
-    const readBack = project.requests.filter(({ url }) =>
-      url.includes("?v=00000000-0000-4000-8000-000000000002"),
+    const readBack = project.requests
+      .filter(({ url, after }) => after === 2 && url.startsWith(ORIGIN))
+      .map(({ url }) => new URL(url));
+    const readings = new Set(
+      readBack.map(({ searchParams }) => searchParams.get("v")),
     );
-    expect(readBack.map(({ url }) => new URL(url).pathname).sort()).toEqual([
+    expect(readings.size).toBe(1);
+    expect(readBack.map(({ pathname }) => pathname).sort()).toEqual([
       "/",
       "/assets/app-AbC_1.js",
       "/download/",
-      "/no-such-page-00000000-0000-4000-8000-000000000002",
+      `/no-such-page-${[...readings][0]}`,
       "/og.png",
       "/workflows/ask/",
     ]);
@@ -335,6 +345,40 @@ describe("publishing the website from main", () => {
     );
   });
 
+  test("a reading that came too early is not what every later one gets", async () => {
+    // A picture keeps its name when another Mac encodes it to other bytes.
+    const picture = "assets/city-56b916b520-1280.avif";
+    const site = await built({ ...SITE, [picture]: "encoded here" });
+    const project = pages({ ...OLD, [picture]: "encoded elsewhere" });
+    project.upload({ ...SITE, [picture]: "encoded here" });
+    // The edge keeps an asset for a year under the address that was asked, and
+    // a new deployment reaches it only after the first reading.
+    const kept = new Map<string, string>();
+    let reached = false;
+    project.intercept((host, path, response, address) => {
+      if (host !== new URL(ORIGIN).host || path !== `/${picture}`)
+        return response;
+      if (!kept.has(address))
+        kept.set(address, reached ? "encoded here" : "encoded elsewhere");
+      return new Response(kept.get(address), { headers: response.headers });
+    });
+    const host = () =>
+      project.host({
+        pause: async () => {
+          reached = project.deployments.includes("main");
+        },
+      });
+    expect(await deployBuiltSite(site, DMG, host())).toBe("deployed");
+    expect([...kept.values()]).toEqual([
+      "encoded elsewhere",
+      "encoded elsewhere",
+      "encoded here",
+    ]);
+    // Nor does it make a site that is live look as if it were not.
+    expect(await deployBuiltSite(site, DMG, host())).toBe("already-live");
+    expect(project.deployments).toEqual(["site-check", "main"]);
+  });
+
   test("Pages may add its own noindex to a preview, but production never carries one", async () => {
     const site = await built();
     const doubled = pages(OLD);
@@ -451,7 +495,6 @@ describe("publishing the website from main", () => {
       origin: ORIGIN,
       directory: site.directory,
       files: site.files,
-      version: "v",
       get: (async () => {
         throw new Error("offline");
       }) as unknown as typeof fetch,
@@ -583,7 +626,9 @@ describe("what reaches main is published", () => {
     const failure = await publishMerged(merged, async () => {
       throw new Error("the check deployment does not read back");
     }).catch((error: Error) => error.message);
-    expect(failure).toStartWith("PR #14 is merged, but mochi.host was not");
+    expect(failure).toStartWith(
+      "PR #14 is merged, but publishing mochi.host did not finish",
+    );
     expect(failure).toContain("does not read back");
     expect(failure).toContain("bun run site:publish");
   });

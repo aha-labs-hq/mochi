@@ -108,25 +108,29 @@ export function requireOffer(
 }
 
 /** Where Pages serves one built file, or null for a file it only reads. */
-export function siteAddress(path: string, version: string): string | null {
+export function siteAddress(path: string, reading: string): string | null {
   if (path === "_headers" || path === "_redirects") return null;
   // The error page is what a missing address returns.
-  if (path === "404.html") return `/no-such-page-${version}`;
+  if (path === "404.html") return `/no-such-page-${reading}`;
   return `/${path.replace(/(^|\/)index\.html$/, "$1")}`;
 }
 
 /**
  * Reads a deployed site back as an anonymous visitor would, past the edge
  * cache, and lists everything that is not the built byte or header.
+ *
+ * Every reading asks addresses nobody has asked before. The edge keeps an
+ * asset for a year under the address it was asked for, so one reading that
+ * came before the deployment arrived would answer every later one.
  */
 export async function readBackSite(input: {
   origin: string;
   directory: string;
   files: readonly SiteFile[];
-  version: string;
   get?: typeof fetch;
 }): Promise<string[]> {
   const get = input.get ?? fetch;
+  const reading = crypto.randomUUID();
   const rules = parseHeaders(
     await readFile(join(input.directory, "_headers"), "utf8"),
   );
@@ -134,9 +138,9 @@ export async function readBackSite(input: {
   const queue = [...input.files];
   const reader = async () => {
     for (let file = queue.shift(); file; file = queue.shift()) {
-      const address = siteAddress(file.path, input.version);
+      const address = siteAddress(file.path, reading);
       if (!address) continue;
-      const url = new URL(`${address}?v=${input.version}`, input.origin);
+      const url = new URL(`${address}?v=${reading}`, input.origin);
       const response = await get(url.toString(), {
         redirect: "manual",
         signal: AbortSignal.timeout(60_000),
@@ -242,8 +246,8 @@ export async function deployBuiltSite(
 ): Promise<"superseded" | "already-live" | "deployed"> {
   const { directory, commit, files } = site;
   await requireBuiltSite(site);
-  const readBack = (origin: string, version: string) =>
-    readBackSite({ origin, directory, files, version, get: host.get });
+  const readBack = (origin: string) =>
+    readBackSite({ origin, directory, files, get: host.get });
 
   requireOffer(
     await readFile(join(directory, "download/index.html"), "utf8"),
@@ -257,7 +261,7 @@ export async function deployBuiltSite(
     return "superseded";
   }
   await requireLiveOffer(host.origin, diskImageUrl, host.get);
-  if (!(await readBack(host.origin, commit)).length) {
+  if (!(await readBack(host.origin)).length) {
     host.log("mochi.host already serves exactly this site. Nothing deployed.");
     return "already-live";
   }
@@ -265,11 +269,7 @@ export async function deployBuiltSite(
   const preview = await host.deploy(CHECK_BRANCH, commit);
   if (preview.environment !== "preview")
     throw new Error("The check deployment did not stay out of production");
-  const unready = await settled(
-    () => readBack(preview.url, preview.id),
-    12,
-    host.pause,
-  );
+  const unready = await settled(() => readBack(preview.url), 12, host.pause);
   if (unready.length)
     throw new Error(
       `The check deployment does not read back; production is unchanged:\n${unready.slice(0, 20).join("\n")}`,
@@ -283,11 +283,7 @@ export async function deployBuiltSite(
   await requireLiveOffer(host.origin, diskImageUrl, host.get);
   const previous = await host.current();
   const production = await host.deploy("main", commit);
-  const failures = await settled(
-    () => readBack(host.origin, production.id),
-    12,
-    host.pause,
-  );
+  const failures = await settled(() => readBack(host.origin), 12, host.pause);
   if (production.environment !== "production" || failures.length)
     throw new Error(
       `Deployment ${production.id} is live but does not read back; return to ${previous}:\n${failures.slice(0, 20).join("\n")}`,

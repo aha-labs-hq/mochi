@@ -1,10 +1,11 @@
-import type { CSSProperties, ReactNode } from "react";
-import { Glyph, type GlyphName } from "../../controlApp/src/ui/Glyph.tsx";
+import type { ReactNode } from "react";
+import { Glyph } from "../../controlApp/src/ui/Glyph.tsx";
 import { cn } from "../../controlApp/src/ui/styles.ts";
 import type { Picture as PictureData } from "../build/pictures.ts";
 import { BrandMark } from "./BrandMark.tsx";
 import { useSite } from "./context.ts";
 import { betaApplicationUrl } from "./facts.ts";
+import { clock, film } from "./film.ts";
 
 export { cn, Glyph };
 
@@ -13,6 +14,8 @@ export function Picture({
   alt,
   sizes,
   className,
+  focus,
+  settle = false,
   priority = false,
   lazy = !priority,
 }: {
@@ -20,6 +23,10 @@ export function Picture({
   alt: string;
   sizes: string;
   className?: string;
+  /** What a cropped picture keeps in view, as an object-position. */
+  focus?: string;
+  /** A whole scene: it fades up from its own colour as it arrives. */
+  settle?: boolean;
   /** Above the fold: fetch first. */
   priority?: boolean;
   /** Small images inside revealed content load with it, not on scroll. */
@@ -38,21 +45,31 @@ export function Picture({
         decoding="async"
         fetchPriority={priority ? "high" : undefined}
         className={className}
+        data-settle={settle ? "" : undefined}
+        style={
+          focus || settle
+            ? {
+                objectPosition: focus,
+                backgroundColor: settle ? picture.color : undefined,
+              }
+            : undefined
+        }
       />
     </picture>
   );
 }
 
-/** The primary action, shared by product entry and direct download links. */
+/**
+ * The primary action, shared by product entry and direct download links. Its
+ * colours come from the surface it stands on: blue on paper, wool at night.
+ */
 export function Action({
   href,
   children,
-  glyph = "arrowRight",
   className,
 }: {
   href: string;
   children: ReactNode;
-  glyph?: GlyphName | null;
   className?: string;
 }) {
   return (
@@ -62,18 +79,11 @@ export function Action({
         href === betaApplicationUrl ? "beta_form_open" : undefined
       }
       className={cn(
-        "group inline-flex h-12 items-center gap-3 rounded-xl bg-primary pr-4 pl-5 text-[15px] font-medium text-on-primary shadow-[0_1px_2px_#0000001f,inset_0_1px_0_#ffffff26] transition-[filter,translate] duration-200 hover:brightness-110 active:translate-y-px",
+        "action inline-flex h-13 items-center gap-2.5 rounded-full px-5.5 text-[1rem] font-medium whitespace-nowrap sm:px-7",
         className,
       )}
     >
       {children}
-      {glyph && (
-        <Glyph
-          name={glyph}
-          size={18}
-          className="transition-transform duration-200 group-hover:translate-x-0.5 motion-reduce:transition-none"
-        />
-      )}
     </a>
   );
 }
@@ -84,16 +94,60 @@ export function DownloadAction({ compact = false }: { compact?: boolean }) {
   return (
     <Action
       href="/download/"
-      glyph={null}
-      className={cn(
-        "gap-2.5 px-5 whitespace-nowrap",
-        compact &&
-          "h-10 gap-2 rounded-lg px-3 text-[13px] sm:px-3.5 sm:text-small",
-      )}
+      className={cn(compact && "h-10 gap-2 px-4 text-small")}
     >
-      <BrandMark name="apple" className="size-[18px] shrink-0 invert" />
+      <BrandMark
+        name="apple"
+        className={cn(
+          "action-mark shrink-0",
+          compact ? "size-4" : "size-[18px]",
+        )}
+      />
       {release ? "下载 Mochi" : "申请内测"}
     </Action>
+  );
+}
+
+/**
+ * Opens the launch film; a link to the film itself until the theater takes
+ * over. `screen` is the one laid on the film's own picture.
+ */
+export function FilmAction({ screen = false }: { screen?: boolean }) {
+  return (
+    <a
+      href={film.wide.url}
+      data-film
+      className={cn(
+        "film-action inline-flex items-center rounded-full font-medium whitespace-nowrap",
+        screen
+          ? "film-action-screen gap-4 p-2.5 pr-9 text-[1.1875rem]"
+          : "h-13 gap-2.5 pr-5 pl-2 text-[1rem] sm:gap-3 sm:pr-6",
+      )}
+    >
+      <span
+        className={cn(
+          "film-action-disc flex items-center justify-center rounded-full",
+          screen ? "size-14" : "size-9",
+        )}
+      >
+        <svg
+          viewBox="0 0 16 16"
+          className={screen ? "size-5" : "size-3.5"}
+          aria-hidden
+        >
+          <path
+            d="M4.6 2.5c0-.8.86-1.28 1.54-.87l8.02 4.97c.64.4.64 1.34 0 1.74l-8.02 4.97c-.68.42-1.54-.07-1.54-.87V2.5Z"
+            fill="currentColor"
+            transform="translate(-1 .2)"
+          />
+        </svg>
+      </span>
+      {screen ? "播放短片" : "看短片"}
+      <span className="tabular-nums opacity-65">
+        <span className="tall:hidden">{clock(film.wide.seconds)}</span>
+        <span className="hidden tall:inline">{clock(film.tall.seconds)}</span>
+      </span>
+    </a>
   );
 }
 
@@ -101,33 +155,15 @@ export function DownloadAction({ compact = false }: { compact?: boolean }) {
 export function Route({
   href,
   children,
-  glyph = "arrowRight",
   className,
 }: {
   href: string;
   children: ReactNode;
-  glyph?: GlyphName;
   className?: string;
 }) {
   return (
-    <a
-      href={href}
-      className={cn(
-        "group inline-flex h-12 items-center gap-2 px-1 text-[15px] font-medium text-ink transition-colors hover:text-primary",
-        className,
-      )}
-    >
+    <a href={href} className={cn("route inline-flex items-center", className)}>
       {children}
-      <Glyph
-        name={glyph}
-        size={16}
-        className={cn(
-          "text-muted transition-[color,translate] duration-200 group-hover:text-primary motion-reduce:transition-none",
-          glyph === "arrowDown"
-            ? "group-hover:translate-y-0.5"
-            : "group-hover:translate-x-0.5",
-        )}
-      />
     </a>
   );
 }
@@ -142,6 +178,11 @@ export function Phrases({ text }: { text: string }) {
       {phrase}
     </span>
   ));
+}
+
+/** Running Chinese that breaks only after a clause, for titles nobody marked. */
+export function Clauses({ text }: { text: string }) {
+  return <Phrases text={text.replace(/[，：]/g, "$&|")} />;
 }
 
 export function Section({
@@ -159,17 +200,30 @@ export function Section({
     <section
       id={id}
       aria-labelledby={labelledBy}
-      className={cn("site-section py-20 md:py-28", className)}
+      className={cn("site-section", className)}
     >
       <div className="site-container">{children}</div>
     </section>
   );
 }
 
-/** Content that settles into place once as the reader reaches it. */
-export function reveal(delay = 0) {
-  return {
-    "data-reveal": "",
-    style: { "--reveal-delay": `${delay}ms` } as CSSProperties,
-  };
+/** A section title in the film's Song face; `|` marks where its Chinese may break. */
+export function Display({
+  id,
+  text,
+  className,
+}: {
+  id: string;
+  text: string;
+  className?: string;
+}) {
+  return (
+    <h2
+      id={id}
+      data-arrive=""
+      className={cn("font-song section-title", className)}
+    >
+      <Phrases text={text} />
+    </h2>
+  );
 }

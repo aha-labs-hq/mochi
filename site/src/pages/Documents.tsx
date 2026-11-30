@@ -12,8 +12,8 @@ function DocumentPage({
 }) {
   return (
     <Shell>
-      <article className="site-container py-16 md:py-24">
-        <div className="mx-auto max-w-[680px]">
+      <article className="site-container reading">
+        <div className="reading-measure">
           {notice}
           <Prose markdown={markdown} />
         </div>

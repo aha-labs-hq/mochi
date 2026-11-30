@@ -22,6 +22,8 @@ describe("website response headers", () => {
     );
     expect(policy.match(/'sha256-/g)).toHaveLength(1);
     expect(policy).toContain("default-src 'self'");
+    // The launch film is the only thing that comes from another origin.
+    expect(policy).toContain("media-src 'self' https://media.ahalabs.site;");
     expect(policy).toContain("frame-ancestors 'none'");
     expect(policy).not.toContain("unsafe-eval");
   });

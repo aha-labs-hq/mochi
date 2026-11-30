@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { parsePublicationDetails } from "../../script/stage_release_publication.ts";
 import { type SiteContext, supportText } from "../src/context.ts";
 import { maker } from "../src/facts.ts";
+import { film } from "../src/film.ts";
 import { type PageMetadata, pageHead } from "../src/seo.ts";
 import { superagentArticle } from "../src/superagent.ts";
 
@@ -150,6 +151,23 @@ describe("website search publication", () => {
           node["@id"] === "https://mochi-ahalabs.pages.dev/#app",
       ),
     ).toBe(true);
+  });
+
+  test("the home page alone describes the film it plays", () => {
+    const video = (head: string) =>
+      graph(head).find(
+        (node: Record<string, unknown>) => node["@type"] === "VideoObject",
+      );
+    expect(video(pageHead(page, site, assets))).toMatchObject({
+      name: film.title,
+      description: film.synopsis,
+      contentUrl: film.wide.url,
+      uploadDate: film.uploaded,
+      duration: "PT1M28S",
+    });
+    expect(
+      video(pageHead({ ...page, path: "/faq/" }, site, assets)),
+    ).toBeUndefined();
   });
 
   test("a temporary site can name its real publisher without being indexed", () => {

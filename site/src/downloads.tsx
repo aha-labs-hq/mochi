@@ -12,14 +12,14 @@ export function ReleaseDownload({ release }: { release: SiteRelease }) {
   const architecture = macName(release.architecture);
   return (
     <div className="mt-10">
-      <Action href={diskImage.url} glyph="arrowDown">
-        <BrandMark name="apple" className="size-[18px] shrink-0 invert" />
+      <Action href={diskImage.url}>
+        <BrandMark name="apple" className="action-mark size-[18px] shrink-0" />
         {release.architecture === "arm64"
           ? "下载 Apple 芯片版"
           : "下载 Intel 版"}
       </Action>
       <p className="mt-4 text-small text-muted">
-        {architecture} · macOS {release.minimumMacOS} 或更新版本 ·{" "}
+        {architecture}，macOS {release.minimumMacOS} 或更新版本，
         {Math.ceil(diskImage.sizeBytes / 1024 / 1024)} MiB
       </p>
       <p className="mt-4 text-small text-muted">
@@ -44,8 +44,8 @@ export function ReleaseDownload({ release }: { release: SiteRelease }) {
 
 export function ReleaseFiles({ release }: { release: SiteRelease }) {
   return (
-    <div className="mt-10 pt-8">
-      <h2 className="text-[20px] leading-8 font-semibold">这一版的使用边界</h2>
+    <div>
+      <h2 className="text-title font-semibold">这一版的使用边界</h2>
       <ul className="mt-4 list-disc space-y-3 pl-5 text-small text-muted">
         {release.limitations.map((limitation) => (
           <li key={limitation}>{limitation}</li>

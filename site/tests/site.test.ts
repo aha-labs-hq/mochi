@@ -2,6 +2,10 @@ import { describe, expect, test } from "bun:test";
 import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
+import sharp from "sharp";
+import { shareImage } from "../build/share.ts";
+import { displayCharacters } from "../build/song.ts";
+import { chapters, FILM_ORIGIN, film, shots } from "../src/film.ts";
 import { clips, entranceStage } from "../src/motion.ts";
 import { evidence, stories, threads } from "../src/threads.ts";
 
@@ -35,6 +39,70 @@ describe("website motion", () => {
     );
     expect(visualTop).toBeGreaterThan(0);
     expect(bodyBottom).toBeLessThanOrEqual(size);
+  });
+});
+
+describe("launch film", () => {
+  test("each cut is published under its own digest", () => {
+    for (const cut of [film.wide, film.tall]) {
+      expect(cut.url.startsWith(`${FILM_ORIGIN}/`)).toBe(true);
+      expect(cut.url).toEndWith(`-${cut.sha256.slice(0, 10)}.mp4`);
+    }
+  });
+
+  test("its acts follow one another and end inside their cut", () => {
+    for (const cut of ["wide", "tall"] as const) {
+      const starts: number[] = chapters[cut].map(([from]) => from);
+      expect(starts[0]).toBe(0);
+      expect(starts).toEqual([...starts].sort((a, b) => a - b));
+      expect(starts.at(-1)!).toBeLessThan(film[cut].seconds);
+      for (const ranges of Object.values(shots))
+        expect(ranges[cut][1]).toBeLessThan(film[cut].seconds);
+    }
+  });
+
+  test("every silent shot is derived from the published cut", async () => {
+    const record = JSON.parse(
+      await readFile(join(media, "film/film.json"), "utf8"),
+    );
+    const expected = Object.entries(shots).flatMap(([name, ranges]) => [
+      [name, film.wide.sha256, ranges.wide] as const,
+      [`${name}-tall`, film.tall.sha256, ranges.tall] as const,
+    ]);
+    expect(Object.keys(record).sort()).toEqual(
+      expected.map(([stem]) => stem).sort(),
+    );
+    // A changed film or range needs `bun run site:film`.
+    for (const [stem, source, [from, to]] of expected) {
+      expect(record[stem]).toMatchObject({ film: source, from, to });
+      expect(await sha256(`film/${stem}.mp4`)).toBe(record[stem].mp4Sha256);
+    }
+  });
+});
+
+test("the link preview's words are the ones the site uses", async () => {
+  const image = await sharp(await shareImage()).metadata();
+  expect([image.width, image.height, image.format]).toEqual([1200, 630, "png"]);
+});
+
+describe("display face", () => {
+  test("the shipped file is the one its record describes", async () => {
+    const fonts = join(import.meta.dir, "../src/fonts");
+    const record = JSON.parse(await readFile(join(fonts, "song.json"), "utf8"));
+    const bytes = await readFile(join(fonts, "song-600.woff2"));
+    expect(createHash("sha256").update(bytes).digest("hex")).toBe(
+      record.sha256,
+    );
+    expect(bytes.subarray(0, 4).toString()).toBe("wOF2");
+    expect(new Set(record.characters).size).toBe([...record.characters].length);
+  });
+
+  test("only display text counts, with its entities read as characters", async () => {
+    expect(
+      await displayCharacters([
+        '<h1 class="font-song x">甲<span>乙 &amp;</span></h1><p>丙</p>',
+      ]),
+    ).toEqual(["&", "乙", "甲"].sort());
   });
 });
 

@@ -3,6 +3,7 @@ import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { arch, tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { loadGovernanceManifest } from "./github_governance.ts";
+import { publishMain } from "./publish_site.ts";
 import { findPassedVerification } from "./verify.ts";
 
 /** Runs `gh` or `git` and returns standard output; a non-zero exit throws. */
@@ -188,6 +189,22 @@ export async function mergePullRequest(input: {
   };
 }
 
+/** A merge is done whatever follows; a website that did not publish says so and how to repeat it. */
+export async function publishMerged(
+  merged: Pick<MergeResult, "number">,
+  publish: () => Promise<unknown>,
+): Promise<void> {
+  try {
+    await publish();
+  } catch (error) {
+    throw new Error(
+      `PR #${merged.number} is merged, but mochi.host was not published: ${
+        error instanceof Error ? error.message : String(error)
+      }\nThe live site is as it was or as the message says. Fix the cause, then run: bun run site:publish`,
+    );
+  }
+}
+
 function parseArguments(args: string[]): {
   number: number;
   bodyFile?: string;
@@ -225,6 +242,7 @@ if (import.meta.main) {
       ...parseArguments(process.argv.slice(2)),
     });
     process.stdout.write(`${JSON.stringify(result)}\n`);
+    await publishMerged(result, () => publishMain(root));
   } catch (error) {
     process.stderr.write(
       `${error instanceof Error ? error.message : String(error)}\n`,

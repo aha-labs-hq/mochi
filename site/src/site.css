@@ -4,7 +4,17 @@
 @source "../../controlApp/src/ui/Glyph.tsx";
 @source "../../controlApp/src/ui/IntroductionMarkdown.tsx";
 
-/* The website's type and rhythm. Colour comes from the shared palette. */
+/* The film's verse is set in Song; so are the site's headings. The face ships
+   only the characters they use: see build/song.ts. */
+@font-face {
+  font-family: "Mochi Song";
+  src: url("./fonts/song-600.woff2") format("woff2");
+  font-weight: 600;
+  font-display: swap;
+}
+
+/* The website's type and rhythm. Interface colour comes from the shared
+   palette; the scene colours below are the launch film's own light. */
 @theme {
   --font-sans:
     -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB",
@@ -12,25 +22,33 @@
   --font-brand:
     ui-rounded, "SF Pro Rounded", -apple-system, BlinkMacSystemFont,
     "PingFang SC", "Microsoft YaHei", sans-serif;
+  --font-song:
+    "Mochi Song", "Songti SC", "STSong", "Noto Serif SC", "Source Han Serif SC",
+    serif;
   --text-title: 1.375rem;
   --text-title--line-height: 1.45;
   --text-lead: 1.1875rem;
-  --text-lead--line-height: 1.75;
-  --text-body: 1rem;
+  --text-lead--line-height: 1.8;
+  --text-body: 1.0625rem;
   --text-body--line-height: 1.8;
-  --text-small: 0.875rem;
+  --text-small: 0.9375rem;
   --text-small--line-height: 1.7;
   --text-caption: 0.8125rem;
   --text-caption--line-height: 1.6;
-  --radius-card: 20px;
-  --shadow-card: 0 2px 6px #24242804, 0 18px 50px -18px #24242812;
+  --radius-card: 24px;
+  --shadow-card: 0 2px 6px #24242806, 0 24px 60px -24px #24242824;
   --ease-settle: cubic-bezier(0.2, 0.7, 0.2, 1);
+  /* Long, soft landings; a touch of weight for things that are pressed. */
+  --ease-glide: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  /* Sampled from film/frames: the night outside, the cat, the desk lamp. */
+  --color-night: #0b1629;
+  --color-wool: #f6f1e7;
+  --color-lamp: #f3c27a;
 }
 
 @theme inline {
   --color-action: var(--color-primary);
-  /* The action blue, lifted to read on the ink stage. */
-  --color-glow: color-mix(in srgb, var(--color-primary) 52%, white);
 }
 
 @keyframes line-in {
@@ -40,21 +58,85 @@
   }
 }
 
-@keyframes rise {
+/* A line of verse arrives the way the film's does: up through a soft blur. */
+@keyframes verse-in {
   from {
     opacity: 0;
-    translate: 0 48px;
+    filter: blur(10px);
+    translate: 0 14px;
   }
 }
 
-/* One page grid: 12 tracks inside a 1200-point measure. */
+@keyframes lamp-breathe {
+  50% {
+    opacity: 0.6;
+  }
+}
+
+/* A window goes dark the way a lamp does: at once, then the last warmth. */
+@keyframes window-out {
+  from {
+    opacity: 0;
+  }
+  18% {
+    opacity: 0.72;
+  }
+}
+
+/* The camera comes to rest. */
+@keyframes camera-rest {
+  from {
+    scale: 1.035;
+  }
+}
+
+/* A still is filmed, never parked: a slow push as it passes. */
+@keyframes push {
+  from {
+    scale: 1.13;
+    translate: 0 -2.2%;
+  }
+  to {
+    scale: 1;
+    translate: 0 2.2%;
+  }
+}
+
+/* A frame of the film opens to the whole width as it comes up. */
+@keyframes widen {
+  from {
+    clip-path: inset(0 var(--edge) round 36px);
+  }
+  to {
+    clip-path: inset(0 0 round 0);
+  }
+}
+
+/* The scene beneath steps back as the next one covers it. */
+@keyframes step-back {
+  to {
+    scale: 0.965;
+    opacity: 0.55;
+  }
+}
+
+@keyframes turn {
+  to {
+    rotate: 1turn;
+  }
+}
+
+/* Screens tall enough to play the film's 9:16 cut. */
+@custom-variant tall (@media (max-aspect-ratio: 4 / 5));
+
+/* One page grid: 12 tracks inside a 1280-point measure. */
 @utility site-container {
   margin-inline: auto;
   width: 100%;
-  max-width: 1280px;
+  max-width: 1400px;
   padding-inline: 20px;
   @media (width >= 768px) {
-    padding-inline: 40px;
+    padding-inline: clamp(40px, 5vw, 72px);
   }
 }
 
@@ -74,6 +156,24 @@
   text-wrap: balance;
 }
 
+/* Pages dissolve into each other; what they share stays in place. */
+@view-transition {
+  navigation: auto;
+}
+@media (prefers-reduced-motion: reduce) {
+  @view-transition {
+    navigation: none;
+  }
+}
+::view-transition-group(*) {
+  animation-duration: 420ms;
+  animation-timing-function: var(--ease-glide);
+}
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 260ms;
+}
+
 @layer base {
   html,
   body {
@@ -89,12 +189,38 @@
     text-rendering: optimizeLegibility;
     -webkit-font-smoothing: antialiased;
     -webkit-text-size-adjust: 100%;
-    scroll-padding-top: 96px;
+    scroll-padding-top: 88px;
+    --action-fill: var(--color-primary);
+    --action-words: var(--color-on-primary);
+    --action-mark: 1;
+    --quiet-fill: color-mix(in srgb, var(--color-ink) 7%, transparent);
+    --route-line: color-mix(in srgb, currentColor 32%, transparent);
+  }
+  /* Past the page's edges and behind a phone's status bar lies the night a
+     page opens and ends in. It never changes on the way: phones keep the
+     colour a page was opened with, and mix any other into grey. */
+  .js:root:has(.under-header) {
+    background: var(--color-night);
+  }
+  main:not(.under-header) {
+    background: var(--color-surface);
   }
   @media (prefers-reduced-motion: no-preference) {
     :root {
       scroll-behavior: smooth;
+      interpolate-size: allow-keywords;
     }
+  }
+  /* Until everything has its first place, nothing moves to it. */
+  .js:root:not([data-ready]),
+  .js:root:not([data-ready]) *,
+  .js:root:not([data-ready]) *::before,
+  .js:root:not([data-ready]) *::after {
+    /* biome-ignore lint/complexity/noImportantStyles: it must win over every transition on the page. */
+    transition: none !important;
+  }
+  :root[data-watching] {
+    overflow: hidden;
   }
   body {
     margin: 0;
@@ -127,21 +253,6 @@
   text-underline-offset: 0.18em;
 }
 
-/* Content arrives once as it enters the reader's view; without script, or
-   with reduced motion, it is simply there. */
-.js [data-reveal] {
-  opacity: 0;
-  translate: 0 12px;
-  transition:
-    opacity 640ms var(--ease-settle),
-    translate 640ms var(--ease-settle);
-  transition-delay: var(--reveal-delay, 0ms);
-}
-.js [data-reveal][data-shown] {
-  opacity: 1;
-  translate: 0 0;
-}
-
 /* A conversation waits for its playback. If the script never arrives, the
    transcript reveals itself rather than staying hidden. */
 .js [data-playback]:not([data-playback-ready]) [data-message] {
@@ -154,96 +265,11 @@
   }
 }
 
-/* The hero's still Mochi waits for the scene to settle, with the same
-   fallback should the script never arrive. */
+/* The still Mochi waits for its entrance, with the same fallback should the
+   script never arrive. */
 .js [data-hero-stage][data-scene="waiting"] [data-still] {
   visibility: hidden;
   animation: transcript-fallback 0s 3s forwards;
-}
-
-/* The page header is clear over the first view and settles once scrolled. */
-.js:not([data-scrolled]) [data-header] {
-  border-color: transparent;
-  background: transparent;
-  backdrop-filter: none;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .js [data-reveal] {
-    opacity: 1;
-    translate: none;
-    transition: none;
-  }
-}
-
-/* The site keeps the companion's paper-and-blue palette. Whitespace and
-   surfaces, rather than rules, carry the hierarchy. */
-.section-title {
-  font-size: clamp(1.75rem, 1.25rem + 1.6vw, 2.625rem);
-  line-height: 1.45;
-  font-weight: 600;
-  letter-spacing: -0.025em;
-  text-wrap: balance;
-}
-.home-hero {
-  padding-block: 1.5rem 4rem;
-}
-.hero-layout {
-  display: grid;
-  align-items: center;
-  gap: 1rem 3rem;
-}
-.hero-copy {
-  padding-block: 1rem;
-}
-.hero-title {
-  font-size: clamp(2rem, 1.4rem + 2.2vw, 3.25rem);
-  line-height: 1.4;
-  font-weight: 600;
-  letter-spacing: -0.035em;
-}
-.hero-description {
-  max-width: 26em;
-  margin-top: 1.75rem;
-  font-size: 1.0625rem;
-  line-height: 1.9;
-  color: var(--color-muted);
-}
-.hero-example {
-  min-width: 0;
-}
-.context-section {
-  background: color-mix(in srgb, var(--color-note) 55%, var(--color-surface));
-}
-.trust-grid {
-  display: grid;
-  gap: 2.5rem 4rem;
-  margin-top: 3.5rem;
-}
-.closing-section {
-  background: var(--color-note);
-}
-@media (min-width: 768px) {
-  .home-hero {
-    padding-block: 2rem 6rem;
-  }
-  .hero-layout {
-    grid-template-columns: minmax(0, 0.92fr) minmax(0, 1.08fr);
-  }
-  .hero-title {
-    font-size: clamp(1.75rem, 0.75rem + 2.6vw, 3.125rem);
-  }
-  .trust-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-@media (min-width: 1024px) {
-  .hero-copy {
-    padding-bottom: 2rem;
-  }
-  .hero-layout {
-    gap: 4rem;
-  }
 }
 @media (prefers-reduced-motion: reduce) {
   .js [data-hero-stage] [data-still] {
@@ -253,7 +279,1668 @@
   }
 }
 
-/* Anchor arrival accounts for the section's generous top padding. */
-.site-section {
-  scroll-margin-top: -4rem;
+/* What arrives once: hidden only while a script is there to show it, and
+   shown anyway if that script never runs. */
+@keyframes arrive-anyway {
+  to {
+    opacity: 1;
+    visibility: visible;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .js .section-title[data-arrive]:not([data-here]) > span,
+  .js .verse[data-arrive]:not([data-here]),
+  .js .day-item:not([data-here]) :is(.verse, .day-reply) {
+    opacity: 0;
+    animation: arrive-anyway 0s 5s forwards;
+  }
+  .js .section-title[data-here] > span,
+  .js .verse[data-here],
+  .js .day-item[data-here] :is(.verse, .day-reply) {
+    animation: verse-in 1000ms var(--ease-glide) both;
+  }
+  .js .section-title[data-here] > span:nth-child(2) {
+    animation-delay: 130ms;
+  }
+  .js .section-title[data-here] > span:nth-child(3) {
+    animation-delay: 260ms;
+  }
+  /* Each nuisance is read before what answers it. */
+  .js .day-item[data-here] .verse {
+    animation-delay: calc(var(--turn, 0) * 180ms + 120ms);
+  }
+  .js .day-item[data-here] .day-reply {
+    animation-delay: calc(var(--turn, 0) * 180ms + 520ms);
+  }
+  .day-item:nth-child(2) {
+    --turn: 1;
+  }
+  .day-item:nth-child(3) {
+    --turn: 2;
+  }
+  .js img[data-settle]:not([data-here]) {
+    opacity: 0;
+    animation: arrive-anyway 0s 6s forwards;
+  }
+  .js img[data-settle] {
+    transition:
+      opacity 900ms var(--ease-glide),
+      scale 900ms var(--ease-glide);
+  }
+}
+
+@layer components {
+  /* The film's grain, over the film's pictures. */
+  .grain {
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    background: url("./media/film/grain.webp") 0 0 / 128px;
+    opacity: 0.075;
+    pointer-events: none;
+  }
+  /* Finer where pixels are finer: grain is a texture, not a pattern. */
+  @media (min-resolution: 2dppx) {
+    .grain {
+      background-size: 64px;
+      opacity: 0.085;
+    }
+  }
+
+  /* ---- Surfaces ---------------------------------------------------- */
+
+  /* Night: the film's dark rooms. Words are the cat's wool, actions too. */
+  .night {
+    --color-muted: color-mix(in srgb, var(--color-wool) 70%, transparent);
+    --action-fill: var(--color-wool);
+    --action-words: var(--color-ink);
+    --action-mark: 0;
+    --quiet-fill: color-mix(in srgb, var(--color-wool) 16%, transparent);
+    background: var(--color-night);
+    color: var(--color-wool);
+  }
+  .night :focus-visible {
+    outline-color: var(--color-lamp);
+  }
+  /* Cards laid on the night keep the interface's own colours. */
+  .night .bg-card {
+    --color-muted: #636363;
+    --action-fill: var(--color-primary);
+    --action-words: var(--color-on-primary);
+  }
+
+  /* The day slides over the night as paper does, and off it again. */
+  .sheet {
+    position: relative;
+    z-index: 2;
+    background: var(--color-surface);
+  }
+  .sheet-over {
+    margin-top: -40px;
+    border-radius: 40px 40px 0 0;
+    box-shadow: 0 -24px 80px #0000003d;
+  }
+  .last-night {
+    position: relative;
+    isolation: isolate;
+  }
+  .sheet-off {
+    border-radius: 0 0 40px 40px;
+    box-shadow: 0 24px 80px #00000052;
+  }
+  .sheet-end {
+    position: absolute;
+    bottom: 0;
+    width: 1px;
+    height: 1px;
+  }
+
+  .site-section {
+    padding-block: 6rem;
+    /* Anchor arrival accounts for the section's generous top padding. */
+    scroll-margin-top: -3rem;
+  }
+  @media (width >= 768px) {
+    .site-section {
+      padding-block: 9rem;
+    }
+  }
+
+  /* ---- Type --------------------------------------------------------- */
+
+  .section-title {
+    font-size: clamp(2rem, 1.2rem + 2.7vw, 3.5rem);
+    line-height: 1.36;
+    font-weight: 600;
+    letter-spacing: 0.01em;
+    text-wrap: balance;
+  }
+  .section-head {
+    display: grid;
+    gap: 1.5rem 4rem;
+    align-items: end;
+  }
+  .section-head > p {
+    max-width: 28em;
+  }
+  /* Short passages end on a phrase, never on a single character. */
+  .section-head > p,
+  .answer p,
+  .day-reply p,
+  .companions-words p,
+  .trust-grid p,
+  .trust-ask,
+  .roles-talk h3 {
+    text-wrap: balance;
+  }
+  @media (width >= 1024px) {
+    .section-head {
+      grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+    }
+  }
+  .verse,
+  .verse-title {
+    font-weight: 600;
+    color: var(--color-wool);
+    text-shadow:
+      0 1px 18px #0000008c,
+      0 0 2px #00000059;
+  }
+  .verse {
+    font-size: clamp(1.1875rem, 1rem + 0.7vw, 1.5rem);
+    line-height: 1.6;
+    letter-spacing: 0.14em;
+    /* Tracking trails the last character; the same indent keeps it centred. */
+    padding-left: 0.14em;
+    text-align: center;
+  }
+  .verse-title {
+    font-size: clamp(1.75rem, 1.2rem + 1.8vw, 2.75rem);
+    line-height: 1.5;
+    letter-spacing: 0.08em;
+  }
+
+  /* ---- Actions ------------------------------------------------------ */
+
+  .action {
+    background: var(--action-fill);
+    color: var(--action-words);
+    transition:
+      filter 300ms var(--ease-glide),
+      scale 500ms var(--ease-glide);
+  }
+  .action-mark {
+    filter: invert(var(--action-mark));
+  }
+  .film-action {
+    background: var(--quiet-fill);
+    backdrop-filter: blur(14px) saturate(1.3);
+    transition:
+      background-color 300ms var(--ease-glide),
+      scale 500ms var(--ease-glide);
+  }
+  .film-action-disc {
+    background: var(--action-fill);
+    color: var(--action-words);
+    transition: scale 500ms var(--ease-glide);
+  }
+  .film-action-disc svg {
+    transition: translate 500ms var(--ease-glide);
+  }
+  .film-action-screen {
+    background: var(--action-fill);
+    color: var(--action-words);
+    backdrop-filter: none;
+    box-shadow: 0 18px 60px #00000066;
+  }
+  .film-action-screen .film-action-disc {
+    background: var(--color-primary);
+    color: var(--color-on-primary);
+  }
+  .action:active,
+  .film-action:active {
+    scale: 0.97;
+    transition-duration: 120ms;
+  }
+  @media (hover: hover) {
+    .action:hover {
+      filter: brightness(1.08);
+    }
+    .night .action:hover,
+    .opening .action:hover,
+    .site-header:not([data-tone="paper"]) .action:hover {
+      filter: brightness(0.94);
+    }
+    .film-action:hover {
+      background: color-mix(in srgb, var(--color-wool) 26%, transparent);
+    }
+    .film-action-screen:hover {
+      background: var(--action-fill);
+    }
+    .film-action:hover .film-action-disc {
+      scale: 1.07;
+    }
+    .film-action:hover .film-action-disc svg {
+      translate: 1px 0;
+    }
+  }
+  /* A faint line is always there; a firm one is drawn over it. */
+  .route {
+    color: inherit;
+    padding-bottom: 0.16em;
+    background:
+      linear-gradient(currentColor, currentColor) 0 100% / 0 1px no-repeat,
+      linear-gradient(var(--route-line), var(--route-line)) 0 100% / 100% 1px
+      no-repeat;
+    transition: background-size 600ms var(--ease-glide);
+  }
+  @media (hover: hover) {
+    .route:hover {
+      background-size:
+        100% 1px,
+        100% 1px;
+    }
+  }
+
+  /* ---- Header ------------------------------------------------------- */
+
+  .site-header {
+    position: sticky;
+    top: 0;
+    z-index: 30;
+    --bar-words: var(--color-ink);
+    --bar-hover: color-mix(in srgb, var(--color-ink) 6%, transparent);
+    background: color-mix(in srgb, var(--color-surface) 88%, transparent);
+    backdrop-filter: blur(20px) saturate(1.5);
+    color: var(--bar-words);
+    view-transition-name: site-header;
+    transition:
+      background-color 420ms var(--ease-glide),
+      color 420ms var(--ease-glide),
+      translate 620ms var(--ease-glide);
+  }
+  .js .site-header[data-aside] {
+    translate: 0 -101%;
+    transition-timing-function: var(--ease-glide);
+  }
+  .bar-link {
+    color: color-mix(in srgb, var(--bar-words) 78%, transparent);
+    transition:
+      background-color 300ms var(--ease-glide),
+      color 420ms var(--ease-glide);
+  }
+  .bar-link:hover,
+  details[open] > .bar-link {
+    background: var(--bar-hover);
+    color: var(--bar-words);
+  }
+  .js .site-header:not([data-tone="paper"]) {
+    --bar-words: var(--color-wool);
+    --bar-hover: color-mix(in srgb, var(--color-wool) 14%, transparent);
+    --action-fill: var(--color-wool);
+    --action-words: var(--color-ink);
+    --action-mark: 0;
+    background: color-mix(in srgb, var(--color-night) 86%, transparent);
+  }
+  .js .site-header[data-tone="film"] {
+    background: transparent;
+    backdrop-filter: none;
+  }
+  /* Over the film there is no bar, only enough shade to read by. */
+  .site-header::before {
+    content: "";
+    position: absolute;
+    inset: 0 0 -40px;
+    z-index: -1;
+    background: linear-gradient(
+      color-mix(in srgb, var(--color-night) 72%, transparent),
+      transparent
+    );
+    opacity: 0;
+    transition: opacity 420ms var(--ease-glide);
+    pointer-events: none;
+  }
+  .js[data-scrolled] .site-header[data-tone="film"]:not([data-aside])::before {
+    opacity: 1;
+  }
+  .js .site-header:not([data-tone="paper"]) .bar-mark {
+    filter: invert(1);
+  }
+  .js:not([data-scrolled]) .site-header {
+    background: transparent;
+    backdrop-filter: none;
+  }
+  /* The first scene runs up under the header. */
+  .js .under-header {
+    margin-top: -64px;
+  }
+  @media (width >= 768px) {
+    .js .under-header {
+      margin-top: -72px;
+    }
+  }
+
+  /* ---- The film's shots --------------------------------------------- */
+
+  .shot {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    background: var(--color-night);
+  }
+  .shot-first {
+    display: none;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .js .shot:not([data-refused]) .shot-first {
+      display: block;
+    }
+  }
+  .shot video {
+    opacity: 0;
+  }
+  .shot[data-showing] video {
+    opacity: 1;
+  }
+
+  /* ---- Opening ------------------------------------------------------ */
+
+  .opening {
+    position: relative;
+    background: var(--color-night);
+    color: var(--color-wool);
+    --color-muted: color-mix(in srgb, var(--color-wool) 72%, transparent);
+    --action-fill: var(--color-wool);
+    --action-words: var(--color-ink);
+    --action-mark: 0;
+    --quiet-fill: color-mix(in srgb, var(--color-wool) 16%, transparent);
+  }
+  .opening :focus-visible {
+    outline-color: var(--color-lamp);
+  }
+  .opening-city-frame,
+  .opening-room {
+    position: relative;
+    height: 100lvh;
+    overflow: hidden;
+    container-type: size;
+  }
+  /* The city covers the frame with its lit window held at (--at-x, --at-y). */
+  .opening-city {
+    --at-x: 0.69;
+    --at-y: 0.5;
+    --zoom: 1.14;
+    --w: calc(max(100cqw, 177.78cqh) * var(--zoom));
+    --h: calc(var(--w) * 0.5625);
+    position: absolute;
+    width: var(--w);
+    height: var(--h);
+    left: clamp(
+      100cqw -
+      var(--w),
+      100cqw *
+      var(--at-x) -
+      var(--w) *
+      0.578,
+      0px
+    );
+    top: clamp(
+      100cqh -
+      var(--h),
+      100cqh *
+      var(--at-y) -
+      var(--h) *
+      0.5366,
+      0px
+    );
+  }
+  .opening-near {
+    position: absolute;
+    /* Its edges melt into the wider picture it belongs to. */
+    mask: radial-gradient(closest-side, #000 72%, transparent);
+  }
+  .opening-window,
+  .opening-sleeping {
+    position: absolute;
+  }
+  /* The lamp's spill on the wall, stronger as the camera nears it. */
+  .opening-window::before,
+  .opening-window::after {
+    content: "";
+    position: absolute;
+    inset: -130% -90%;
+    background: radial-gradient(
+      closest-side,
+      #ffc27a80,
+      #ffb35e33 46%,
+      transparent
+    );
+    mix-blend-mode: screen;
+  }
+  .opening-window::before {
+    inset: -70% -52%;
+    opacity: calc(var(--bloom, 0) * 0.9);
+  }
+  /* The city going to sleep: a lit window covered by its own wall. */
+  .opening-sleeping {
+    border-radius: 30%;
+    background: var(--wall);
+    box-shadow: 0 0 10px 6px var(--wall);
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .opening-window::after {
+      animation: lamp-breathe 5s ease-in-out infinite;
+    }
+    .opening-sleeping {
+      animation: window-out 900ms calc(1400ms + var(--turn) * 720ms)
+        cubic-bezier(0.3, 0, 0.2, 1) both;
+    }
+    .opening-city > picture > img {
+      animation: camera-rest 2600ms var(--ease-glide) both;
+    }
+  }
+  .opening-copy {
+    position: absolute;
+    inset: 0;
+    /* The small viewport: a phone's toolbar never covers the actions. */
+    height: 100svh;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    padding-bottom: clamp(2.5rem, 9vh, 6.5rem);
+  }
+  .opening-copy::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    height: 100lvh;
+    background:
+      linear-gradient(
+        78deg,
+        color-mix(in srgb, var(--color-night) 88%, transparent),
+        color-mix(in srgb, var(--color-night) 46%, transparent) 38%,
+        transparent 62%
+      ),
+      linear-gradient(
+        to top,
+        color-mix(in srgb, var(--color-night) 74%, transparent),
+        transparent 46%
+      );
+  }
+  .opening-copy > * {
+    position: relative;
+  }
+  .opening-view {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+  }
+  .hero-title {
+    font-size: clamp(2.25rem, min(1.2rem + 4.7vw, 12vw), 5.5rem);
+    line-height: 1.26;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+  }
+  .hero-description {
+    max-width: 27em;
+    margin-top: 1.5rem;
+    font-size: clamp(1.0625rem, 1rem + 0.25vw, 1.1875rem);
+    line-height: 1.85;
+    color: color-mix(in srgb, var(--color-wool) 88%, transparent);
+  }
+  .opening-cue {
+    position: absolute;
+    inset: auto 0 0;
+    padding: 9rem 20px clamp(2.5rem, 8vh, 5.5rem);
+    text-align: center;
+    background: linear-gradient(
+      to top,
+      var(--color-night),
+      color-mix(in srgb, var(--color-night) 84%, transparent) 16%,
+      color-mix(in srgb, var(--color-night) 46%, transparent) 56%,
+      transparent
+    );
+  }
+  /* Up close the lamp fills the lens; then the eye adjusts. */
+  .opening-lamp {
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(
+      ellipse 62% 74% at 42% 58%,
+      #fff0d0,
+      #fbcb84 34%,
+      #e79f4c 70%,
+      #a8652a
+    );
+    opacity: calc(var(--lamp, 0) * 0.93);
+    pointer-events: none;
+  }
+  /* The window's own depth: the frame shades the edge of what lies beyond. */
+  .opening-reveal {
+    position: absolute;
+    opacity: 0;
+    pointer-events: none;
+  }
+  .opening-reveal > span {
+    position: absolute;
+    border-radius: 1.2px;
+    box-shadow:
+      inset 0 0 2.4px 0.4px #2a1708a6,
+      inset 0 1.8px 5px #1a0e0480,
+      inset 0 0 14px 2px #7a481866;
+  }
+  .opening-anchor {
+    position: absolute;
+    bottom: 100lvh;
+    scroll-margin: 0;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .js .opening {
+      height: 400lvh;
+    }
+    .js .opening-stage {
+      position: sticky;
+      top: 0;
+      height: 100lvh;
+      overflow: hidden;
+    }
+    .js .opening-city {
+      will-change: transform;
+    }
+    .js .opening-room {
+      position: absolute;
+      inset: 0;
+      will-change: opacity, clip-path;
+    }
+    .js .opening-view,
+    .js .opening-reveal {
+      will-change: transform;
+    }
+    .js .opening-near {
+      will-change: opacity;
+    }
+    .js .opening-cue > * {
+      translate: 0 calc((1 - var(--arrived, 1)) * 22px);
+      filter: blur(calc((1 - var(--arrived, 1)) * 8px));
+    }
+    .js .opening:not([data-flying]) .opening-room {
+      opacity: 0;
+    }
+    .js .opening-anchor {
+      bottom: 0;
+      height: 100lvh;
+    }
+    .hero-title > span,
+    .opening-copy .hero-description,
+    .opening-copy .hero-description ~ * {
+      animation: verse-in 1100ms var(--ease-settle) both;
+    }
+    .hero-title > span:nth-child(2) {
+      animation-delay: 220ms;
+    }
+    .opening-copy .hero-description {
+      animation-delay: 520ms;
+    }
+    .opening-copy .hero-description ~ * {
+      animation-delay: 680ms;
+    }
+  }
+  @media (max-aspect-ratio: 4 / 5) {
+    /* The sky fades into whatever the phone draws above it. */
+    .opening-stage::before {
+      content: "";
+      position: absolute;
+      inset: 0 0 auto;
+      z-index: 2;
+      height: 96px;
+      background: linear-gradient(var(--color-night), transparent);
+      pointer-events: none;
+    }
+    .opening-city {
+      --at-x: 0.5;
+      --at-y: 0.3;
+      --zoom: 1.42;
+    }
+    .opening-copy::before {
+      background: linear-gradient(
+        to top,
+        color-mix(in srgb, var(--color-night) 96%, transparent) 22%,
+        color-mix(in srgb, var(--color-night) 70%, transparent) 46%,
+        transparent 66%
+      );
+    }
+    .opening-copy {
+      padding-bottom: 2rem;
+    }
+  }
+
+  /* ---- Answer ------------------------------------------------------- */
+
+  .answer {
+    position: relative;
+    isolation: isolate;
+    overflow: clip;
+  }
+  .answer-scene {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+  }
+  .answer-scene::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: color-mix(in srgb, var(--color-night) 70%, transparent);
+  }
+  .answer > .grain {
+    z-index: -1;
+  }
+  .answer::before,
+  .answer::after {
+    content: "";
+    position: absolute;
+    inset: 0 0 auto;
+    height: 220px;
+    background: linear-gradient(var(--color-night), transparent);
+    z-index: -1;
+  }
+  .answer-layout {
+    display: grid;
+    gap: 3rem clamp(3rem, 6vw, 7rem);
+    padding-block: 6rem;
+  }
+  @media (width >= 1024px) {
+    .answer-layout {
+      grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+      align-items: center;
+      padding-block: 9rem 12rem;
+    }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    /* It stays where it is while the day slides over it. */
+    .js .answer {
+      position: sticky;
+      top: min(0px, 100svh - var(--tall, 100svh));
+    }
+  }
+
+  /* ---- Day ---------------------------------------------------------- */
+
+  .day {
+    display: grid;
+    gap: 3.5rem 1.5rem;
+    margin-top: 3.5rem;
+  }
+  .day-still picture {
+    display: block;
+    height: 100%;
+  }
+  .day-still {
+    position: relative;
+    overflow: hidden;
+    aspect-ratio: 4 / 3;
+    border-radius: 20px;
+    background: var(--color-night);
+  }
+  .day-still figcaption {
+    position: absolute;
+    inset: auto 0 0;
+    padding: 5rem 1rem 1.75rem 1.14rem;
+    background: linear-gradient(to top, #0b1629c7, transparent);
+  }
+  @media (width >= 900px) {
+    .day {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      margin-top: 5rem;
+    }
+    .day-still {
+      aspect-ratio: 4 / 5;
+    }
+    .day-still figcaption {
+      padding-bottom: 2.25rem;
+    }
+  }
+
+  /* ---- Roles: each portrait's own felt is its wall ------------------ */
+
+  .roles {
+    display: grid;
+    gap: 2rem;
+    margin-top: 3rem;
+    padding: 2rem 12px 12px;
+    border-radius: 32px;
+    background: var(--wall);
+    color: var(--words);
+    transition:
+      background-color 900ms var(--ease-glide),
+      color 600ms var(--ease-glide);
+  }
+  .roles-side {
+    display: flex;
+    flex-direction: column;
+    gap: 2rem;
+    padding-inline: 12px;
+  }
+  .roles-relief {
+    display: grid;
+  }
+  .roles-talk {
+    display: grid;
+    padding: 1.5rem 1rem 2rem;
+    border-radius: 24px;
+    background: var(--color-card);
+    color: var(--color-ink);
+  }
+  .roles-talk > * {
+    grid-area: 1 / 1;
+    min-width: 0;
+  }
+  .roles-place {
+    visibility: hidden;
+  }
+  @media (width >= 768px) {
+    .roles-talk {
+      padding: 1.75rem 1.75rem 2rem;
+    }
+  }
+  .roles-relief > p {
+    grid-area: 1 / 1;
+    font-size: clamp(1.75rem, 1.2rem + 2vw, 3rem);
+    line-height: 1.42;
+    font-weight: 600;
+    visibility: hidden;
+    opacity: 0;
+  }
+  .roles-relief > p[data-current="true"] {
+    visibility: visible;
+    opacity: 1;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .roles[data-touched] .roles-relief > p[data-current="true"] > span {
+      animation: verse-in 800ms var(--ease-glide) both;
+    }
+    .roles[data-touched] .roles-relief > p > span:nth-child(2) {
+      animation-delay: 90ms;
+    }
+    .roles[data-touched] .roles-relief > p > span:nth-child(3) {
+      animation-delay: 180ms;
+    }
+    .roles[data-touched] .roles-shown {
+      animation: line-in 600ms var(--ease-glide) both;
+    }
+  }
+  .roles-tabs {
+    --gap: clamp(0.5rem, 1.2vw, 1rem);
+    position: relative;
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 92px));
+    gap: var(--gap);
+  }
+  /* One mark for all of them: it travels to whoever is chosen. */
+  .roles-tabs::after {
+    content: "";
+    position: absolute;
+    bottom: -8px;
+    left: 0;
+    width: calc((min(100%, 92px * 5 + var(--gap) * 4) - var(--gap) * 4) / 5);
+    height: 2px;
+    background:
+      linear-gradient(currentColor, currentColor) center / 44% 100% no-repeat;
+    translate: calc(var(--chosen) * (100% + var(--gap))) 0;
+    transition: translate 620ms var(--ease-glide);
+  }
+  .roles-tab {
+    cursor: pointer;
+    border-radius: 20px;
+    text-align: center;
+  }
+  .roles-portrait {
+    display: block;
+    overflow: hidden;
+    aspect-ratio: 1;
+    border-radius: 26%;
+    transition: translate 620ms var(--ease-glide);
+  }
+  @media (hover: hover) {
+    .roles-tab:hover .roles-portrait {
+      translate: 0 -4px;
+    }
+  }
+  .roles-name {
+    display: inline-block;
+    white-space: nowrap;
+    margin-top: 0.625rem;
+    font-size: clamp(0.8125rem, 3.4vw, var(--text-small));
+    opacity: 0.72;
+    transition: opacity 400ms var(--ease-glide);
+  }
+  .roles-tab[aria-selected="true"] .roles-name {
+    opacity: 1;
+  }
+  @media (width >= 1024px) {
+    .roles {
+      grid-template-columns: minmax(0, 6fr) minmax(0, 7fr);
+      gap: 3rem;
+      margin-top: 4.5rem;
+      padding: 28px 28px 28px 56px;
+      border-radius: 40px;
+    }
+    .roles-side {
+      justify-content: space-between;
+      padding: 2.25rem 0 1.5rem;
+    }
+  }
+
+  /* ---- Panoramas: the film's frames, whole -------------------------- */
+
+  .panorama {
+    position: relative;
+    height: min(86vh, 62vw);
+    min-height: 480px;
+    overflow: hidden;
+    background: var(--color-night);
+    color: var(--color-wool);
+  }
+  .panorama > picture > img {
+    position: absolute;
+    inset: 0;
+  }
+  .panorama-words {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: flex-end;
+    padding-bottom: clamp(2.5rem, 7vh, 4.5rem);
+    background:
+      linear-gradient(64deg, #0a1a22e6, #0a1a2299 24%, transparent 50%),
+      linear-gradient(to top, #0a1a22a6, transparent 44%);
+  }
+  .panorama > .verse {
+    position: absolute;
+    inset: auto 0 0;
+    padding: 7rem 20px clamp(2.5rem, 7vh, 4.5rem);
+    background: linear-gradient(to top, #1c1209b3, transparent);
+  }
+  .panorama-morning > picture > img {
+    object-position: 60% 62%;
+  }
+  .panorama-dusk > picture > img {
+    object-position: 50% 38%;
+  }
+  @media (max-aspect-ratio: 4 / 5) {
+    .panorama {
+      height: 86svh;
+      max-height: 720px;
+    }
+    .panorama-words {
+      background: linear-gradient(
+        to top,
+        #0a1a22f2 14%,
+        #0a1a22b3 36%,
+        transparent 62%
+      );
+    }
+    .panorama-morning > picture > img {
+      object-position: 47% 30%;
+    }
+  }
+
+  @supports (animation-timeline: view()) {
+    @media (prefers-reduced-motion: no-preference) {
+      .day-still > picture > img,
+      .panorama > picture > img {
+        animation: push linear both;
+        animation-timeline: view();
+        animation-range: cover;
+      }
+      .panorama {
+        --edge: clamp(20px, 5vw, 72px);
+        animation: widen linear both;
+        animation-timeline: view();
+        animation-range: entry 12% cover 42%;
+      }
+      .answer-layout {
+        animation: step-back linear both;
+        animation-timeline: view();
+        animation-range: exit-crossing 40% exit-crossing 100%;
+      }
+    }
+  }
+
+  .step-title {
+    font-size: clamp(1.625rem, 1.2rem + 1.4vw, 2.25rem);
+    line-height: 1.45;
+    font-weight: 600;
+  }
+  .story-step {
+    transition: opacity 700ms var(--ease-glide);
+  }
+  .step-day {
+    margin-bottom: 0.5rem;
+    font-size: var(--text-lead);
+    color: var(--color-primary);
+  }
+  @media (width >= 1024px) {
+    .story-step {
+      padding-right: 2.5rem;
+    }
+    .js .story-step:not(.story-step-current) {
+      opacity: 0.34;
+    }
+  }
+
+  /* ---- Trust -------------------------------------------------------- */
+
+  .trust-grid {
+    display: grid;
+    gap: 3.5rem 3rem;
+    margin-top: 4rem;
+  }
+  @media (width >= 640px) {
+    .trust-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+  @media (width >= 1024px) {
+    .trust-grid {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 5rem 4rem;
+      margin-top: 5.5rem;
+    }
+  }
+
+  /* ---- Companions: on the app icon's own felt ----------------------- */
+
+  .companions {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    background: #0a56a8;
+    --color-muted: var(--color-wool);
+  }
+  .companions-felt {
+    position: absolute;
+    inset: 0;
+    z-index: -2;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+  /* Deepened so that small wool-coloured words read on it. */
+  .companions::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: #00152e57;
+  }
+  .companions-layout {
+    padding-block: 6rem 4rem;
+  }
+  .companions-words {
+    display: grid;
+    gap: 1.75rem 4rem;
+  }
+  .companions-words > div {
+    max-width: 30em;
+  }
+  /* They come up from behind the shelf, and only then put their paws on it. */
+  @keyframes peek-up {
+    from {
+      translate: 0 calc(100% - var(--below) * 100%);
+      clip-path: inset(0 0 calc(100% - 0.1%) 0);
+    }
+    74% {
+      translate: 0 0;
+      clip-path: inset(0 0 calc(var(--below) * 100%) 0);
+    }
+    to {
+      translate: 0 0;
+      clip-path: inset(0 0 0 0);
+    }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .js .cast-shelf:not([data-here]) .cast-body {
+      opacity: 0;
+      animation: arrive-anyway 0s 5s forwards;
+    }
+    .js .cast-shelf[data-here] .cast-body {
+      animation: peek-up 1500ms calc(var(--turn) * 170ms) var(--ease-glide)
+        backwards;
+    }
+  }
+  .cast-shelf {
+    margin-top: 3rem;
+    border-bottom: 3px solid var(--color-wool);
+  }
+  @media (width >= 1024px) {
+    .companions-layout {
+      padding-block: 9rem 6rem;
+    }
+    .companions-words {
+      grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+      align-items: end;
+    }
+    .cast-shelf {
+      margin-top: 2rem;
+      padding-inline: 6%;
+    }
+    .cast-shelf + ul {
+      padding-inline: 6%;
+    }
+  }
+
+  /* ---- Start -------------------------------------------------------- */
+
+  .steps {
+    display: grid;
+    gap: 3rem;
+    margin-top: 3.5rem;
+  }
+  .steps-number {
+    display: block;
+    margin-bottom: 0.75rem;
+    font-size: 4rem;
+    line-height: 1;
+    font-weight: 600;
+    color: var(--color-primary);
+  }
+  .start-needs {
+    margin-top: 4rem;
+  }
+  .start-needs ul {
+    display: grid;
+    gap: 0.5rem 3rem;
+    margin-top: 1rem;
+    color: var(--color-muted);
+  }
+  @media (width >= 900px) {
+    .steps {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 3rem;
+      margin-top: 5rem;
+    }
+    .start-needs ul {
+      grid-template-columns: repeat(2, max-content);
+    }
+  }
+
+  /* ---- Questions ---------------------------------------------------- */
+
+  .faq-layout {
+    display: grid;
+    gap: 3rem 4rem;
+  }
+  .faq-item {
+    border-bottom: 1px solid var(--color-hairline);
+  }
+  .faq-item:first-child {
+    border-top: 1px solid var(--color-hairline);
+  }
+  .faq-item summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1.5rem;
+    padding-block: 1.375rem;
+    cursor: pointer;
+    list-style: none;
+    font-size: 1.1875rem;
+    line-height: 1.6;
+    font-weight: 500;
+  }
+  .faq-item summary::-webkit-details-marker {
+    display: none;
+  }
+  .faq-item::details-content {
+    height: 0;
+    overflow: clip;
+    transition:
+      height 520ms var(--ease-glide),
+      content-visibility 520ms allow-discrete;
+  }
+  .faq-item[open]::details-content {
+    height: auto;
+  }
+  .faq-item summary svg {
+    flex: none;
+    color: var(--color-muted);
+    transition: rotate 520ms var(--ease-glide);
+  }
+  .faq-item[open] summary svg {
+    rotate: 45deg;
+  }
+  .faq-item > p {
+    max-width: 38em;
+    padding-bottom: 1.75rem;
+    color: var(--color-muted);
+  }
+  @media (width >= 1024px) {
+    .faq-layout {
+      grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+    }
+    .faq-layout > div:first-child {
+      position: sticky;
+      top: 120px;
+      align-self: start;
+    }
+  }
+
+  /* ---- Closing ------------------------------------------------------ */
+
+  .closing {
+    position: sticky;
+    bottom: 0;
+    z-index: 1;
+    isolation: isolate;
+    display: flex;
+    min-height: 100svh;
+    overflow: hidden;
+  }
+  .closing > .shot,
+  .closing > .grain {
+    z-index: -1;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    /* First it opens its eyes, then it speaks. */
+    .js .closing:not([data-awake]) .closing-measure > * {
+      opacity: 0;
+    }
+    .js .closing[data-awake] .closing-measure > * {
+      animation: verse-in 1300ms var(--ease-glide) both;
+    }
+    .js .closing[data-awake] .closing-measure > :nth-child(2) {
+      animation-delay: 420ms;
+    }
+    .js .closing[data-awake] .closing-measure > :nth-child(3) {
+      animation-delay: 700ms;
+    }
+  }
+  .closing > .shot::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background:
+      linear-gradient(to top, var(--color-night), transparent 34%),
+      linear-gradient(
+        270deg,
+        color-mix(in srgb, var(--color-night) 62%, transparent),
+        transparent 62%
+      );
+  }
+  .closing-words {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    padding-block: 8rem;
+  }
+  .closing-measure {
+    max-width: 100%;
+  }
+  .closing-title {
+    font-size: clamp(2.5rem, 1.4rem + 2.9vw, 4.25rem);
+    line-height: 1.3;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    white-space: nowrap;
+    text-shadow: 0 1px 24px #00000073;
+  }
+  @media (max-aspect-ratio: 4 / 5) {
+    .closing-words {
+      align-items: flex-end;
+      justify-content: center;
+      padding-block: 4rem 3rem;
+      text-align: center;
+    }
+    .closing-words .flex {
+      justify-content: center;
+    }
+    .closing > .shot::after {
+      background: linear-gradient(
+        to top,
+        var(--color-night) 18%,
+        color-mix(in srgb, var(--color-night) 80%, transparent) 40%,
+        transparent 62%
+      );
+    }
+  }
+
+  /* A phone on its side: the same scene, with less to say. */
+  @media (height < 520px) and (min-aspect-ratio: 4 / 3) {
+    .hero-title {
+      font-size: 12svh;
+    }
+    .hero-description {
+      max-width: 30em;
+      margin-top: 0.75rem;
+      font-size: 0.9375rem;
+      line-height: 1.7;
+    }
+    .opening-copy {
+      padding-bottom: 1.25rem;
+    }
+    .opening-copy .mt-9 {
+      margin-top: 1rem;
+    }
+    .opening-copy .mt-6 {
+      display: none;
+    }
+    .opening-cue {
+      padding-block: 3rem 1.25rem;
+    }
+    .opening-cue .mt-8 {
+      margin-top: 0.5rem;
+      scale: 0.8;
+    }
+    .closing-title {
+      font-size: 2rem;
+    }
+    .closing-words {
+      padding-block: 5rem 2rem;
+    }
+    .closing-measure {
+      width: 17rem;
+    }
+  }
+
+  /* ---- Reading pages ----------------------------------------------- */
+
+  .page-title {
+    font-size: clamp(2rem, 1.3rem + 2.2vw, 3.25rem);
+    line-height: 1.36;
+    font-weight: 600;
+    letter-spacing: 0.01em;
+    text-wrap: balance;
+  }
+  .reading {
+    padding-block: 4rem 7rem;
+  }
+  .reading-measure {
+    width: 100%;
+    max-width: 42rem;
+    margin-inline: auto;
+  }
+  .reading-still {
+    overflow: hidden;
+    aspect-ratio: 16 / 9;
+    border-radius: 24px;
+    margin-bottom: 3rem;
+    background: var(--color-night);
+  }
+  .reading-end {
+    margin-top: 5rem;
+    padding-top: 3rem;
+    border-top: 1px solid var(--color-hairline);
+  }
+  @media (width >= 768px) {
+    .reading {
+      padding-block: 5rem 10rem;
+    }
+    .reading-still {
+      aspect-ratio: 21 / 9;
+      border-radius: 32px;
+      margin-bottom: 5rem;
+    }
+  }
+  .usage {
+    display: grid;
+    gap: 4rem;
+    margin-top: 4rem;
+  }
+  .usage-item {
+    position: relative;
+    display: grid;
+    gap: 1.5rem clamp(2rem, 4vw, 4rem);
+    align-items: center;
+  }
+  /* The whole item opens its page; only the title is the link. */
+  .usage-link::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+  }
+  .usage-still {
+    overflow: hidden;
+    aspect-ratio: 16 / 10;
+    border-radius: 20px;
+    background: var(--color-night);
+  }
+  .usage-still > picture > img {
+    transition: scale 700ms var(--ease-settle);
+  }
+  .usage-item:hover .usage-still > picture > img {
+    scale: 1.025;
+  }
+  .usage-item h2 {
+    font-size: clamp(1.375rem, 1.1rem + 0.9vw, 1.875rem);
+    line-height: 1.5;
+    font-weight: 600;
+    text-wrap: balance;
+  }
+  @media (width >= 900px) {
+    .usage {
+      gap: 5rem;
+      margin-top: 5rem;
+    }
+    .usage-item {
+      grid-template-columns: minmax(0, 6fr) minmax(0, 6fr);
+    }
+  }
+
+  /* ---- Theater ------------------------------------------------------ */
+
+  .theater {
+    --gone: 320ms;
+    width: 100vw;
+    max-width: none;
+    height: 100dvh;
+    max-height: none;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--color-wool);
+    overflow: hidden;
+    opacity: 0;
+    transition:
+      opacity var(--gone) ease,
+      overlay var(--gone) allow-discrete,
+      display var(--gone) allow-discrete;
+  }
+  .theater::backdrop {
+    background: #03060c;
+    opacity: 0;
+    transition:
+      opacity var(--gone) ease,
+      overlay var(--gone) allow-discrete,
+      display var(--gone) allow-discrete;
+  }
+  .theater[open] {
+    --gone: 620ms;
+    display: grid;
+    place-items: center;
+    opacity: 1;
+  }
+  .theater[open]::backdrop {
+    opacity: 0.97;
+  }
+  .theater-screen {
+    position: relative;
+    display: grid;
+    width: min(100vw, 100dvh * 1.7778);
+    aspect-ratio: 16 / 9;
+    max-height: 100dvh;
+    overflow: hidden;
+    background: #000;
+    outline: none;
+    scale: 0.97;
+    transition: scale 320ms ease;
+  }
+  .theater[open] .theater-screen {
+    scale: 1;
+    transition: scale 900ms var(--ease-glide);
+  }
+  @starting-style {
+    .theater[open] {
+      opacity: 0;
+    }
+    .theater[open]::backdrop {
+      opacity: 0;
+    }
+    .theater[open] .theater-screen {
+      scale: 0.955;
+    }
+  }
+  .theater[data-cut="tall"] .theater-screen {
+    width: min(100vw, 100dvh * 0.5625);
+    aspect-ratio: 9 / 16;
+  }
+  @media (width >= 900px) and (height >= 560px) {
+    .theater:not([data-cut="tall"]) .theater-screen {
+      width: min(100vw - 144px, (100dvh - 112px) * 1.7778, 1840px);
+      border-radius: 20px;
+    }
+  }
+  .theater-screen:fullscreen {
+    width: 100vw;
+    height: 100vh;
+    max-height: none;
+    border-radius: 0;
+  }
+  .theater-film {
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+    object-fit: contain;
+    cursor: pointer;
+  }
+  .theater-screen[data-resting] {
+    cursor: none;
+  }
+  .theater-screen[data-resting] .theater-film {
+    cursor: none;
+  }
+  /* The film is on its way: a lamp, not a spinner. */
+  .theater-wait {
+    position: absolute;
+    inset: 0;
+    margin: auto;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: var(--color-lamp);
+    box-shadow: 0 0 40px 10px #f3c27a59;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 400ms 260ms;
+  }
+  .theater-screen[data-waiting] .theater-wait {
+    opacity: 1;
+    animation: lamp-breathe 1.8s ease-in-out infinite;
+  }
+  .theater-bar {
+    position: absolute;
+    inset: auto 0 0;
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+    padding: 5.5rem 1rem 1rem;
+    background: linear-gradient(to top, #03060ce0, #03060c80 45%, transparent);
+    transition:
+      opacity 700ms var(--ease-glide),
+      translate 700ms var(--ease-glide);
+  }
+  .theater-screen[data-resting] .theater-bar {
+    opacity: 0;
+    translate: 0 8px;
+    pointer-events: none;
+  }
+  .theater-button {
+    display: grid;
+    flex: none;
+    width: 44px;
+    height: 44px;
+    place-items: center;
+    border-radius: 50%;
+    cursor: pointer;
+    transition: background-color 300ms var(--ease-glide);
+  }
+  .theater-button svg {
+    width: 24px;
+    height: 24px;
+    grid-area: 1 / 1;
+    transition:
+      opacity 300ms var(--ease-glide),
+      scale 300ms var(--ease-glide);
+  }
+  .theater-screen[data-playing] .when-paused,
+  .theater-screen:not([data-playing]) .when-playing {
+    opacity: 0;
+    scale: 0.7;
+  }
+  .theater-screen[data-muted] .when-heard,
+  .theater-screen:not([data-muted]) .when-muted {
+    display: none;
+  }
+  .theater-time {
+    flex: none;
+    padding-inline: 0.75rem 0.25rem;
+    font-size: 0.8125rem;
+    font-variant-numeric: tabular-nums;
+    opacity: 0.8;
+  }
+  .theater-line {
+    position: relative;
+    flex: 1;
+    margin-inline: 0.5rem;
+    padding-block: 8px;
+  }
+  .theater-line input {
+    display: block;
+    width: 100%;
+    height: 28px;
+    margin: 0;
+    cursor: pointer;
+    appearance: none;
+    background: transparent;
+    border-radius: 4px;
+  }
+  .theater-line input::-webkit-slider-runnable-track {
+    height: 3px;
+    border-radius: 2px;
+    background: linear-gradient(
+      90deg,
+      var(--color-wool) calc(var(--at, 0) * 100%),
+      #f6f1e73d 0
+    );
+  }
+  .theater-line input::-moz-range-track {
+    height: 3px;
+    border-radius: 2px;
+    background: linear-gradient(
+      90deg,
+      var(--color-wool) calc(var(--at, 0) * 100%),
+      #f6f1e73d 0
+    );
+  }
+  .theater-line input::-webkit-slider-thumb {
+    appearance: none;
+    width: 14px;
+    height: 14px;
+    margin-top: -5.5px;
+    border-radius: 50%;
+    background: var(--color-wool);
+    box-shadow: 0 1px 6px #00000080;
+    scale: 0.55;
+    transition: scale 400ms var(--ease-glide);
+  }
+  .theater-line input:is(:hover, :focus-visible)::-webkit-slider-thumb {
+    scale: 1;
+  }
+  .theater-line input::-moz-range-thumb {
+    width: 12px;
+    height: 12px;
+    border: 0;
+    border-radius: 50%;
+    background: var(--color-wool);
+  }
+  .theater-chapters {
+    position: absolute;
+    inset: auto 0 100%;
+    height: 24px;
+  }
+  .theater-chapters li {
+    position: absolute;
+    bottom: -10px;
+  }
+  .theater-chapters button {
+    padding: 4px 0;
+    font-size: 0.9375rem;
+    line-height: 1.4;
+    letter-spacing: 0.06em;
+    white-space: nowrap;
+    cursor: pointer;
+    opacity: 0.5;
+    transition: opacity 500ms var(--ease-glide);
+  }
+  .theater-chapters button:is([data-now], :hover, :focus-visible) {
+    opacity: 1;
+  }
+  .theater:not([data-cut="tall"]) .theater-chapters[data-cut="tall"],
+  .theater[data-cut="tall"] .theater-chapters[data-cut="wide"] {
+    display: none;
+  }
+  .theater-close {
+    position: absolute;
+    top: max(16px, env(safe-area-inset-top));
+    right: 16px;
+    display: grid;
+    width: 44px;
+    height: 44px;
+    place-items: center;
+    border-radius: 50%;
+    cursor: pointer;
+    background: #f6f1e71f;
+    backdrop-filter: blur(10px);
+    transition:
+      background-color 300ms var(--ease-glide),
+      opacity 700ms var(--ease-glide);
+  }
+  .theater-close svg {
+    width: 22px;
+    height: 22px;
+  }
+  .theater:has([data-resting]) .theater-close {
+    opacity: 0;
+  }
+  @media (hover: hover) {
+    .theater-button:hover {
+      background: #f6f1e71f;
+    }
+    .theater-close:hover {
+      background: #f6f1e738;
+    }
+  }
+  .theater :focus-visible {
+    outline-color: var(--color-lamp);
+  }
+  .theater-screen:focus-visible {
+    outline: none;
+  }
+  @media (width < 700px) {
+    .theater-bar {
+      flex-wrap: wrap;
+      gap: 0;
+      padding: 6rem 0.75rem max(0.75rem, env(safe-area-inset-bottom));
+    }
+    .theater-line {
+      order: -1;
+      flex: 1 0 calc(100% - 1rem);
+      margin-inline: 0.5rem;
+    }
+    .theater-chapters button {
+      font-size: 0.8125rem;
+      letter-spacing: 0;
+    }
+    .theater-time {
+      margin-right: auto;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .theater,
+    .theater[open] {
+      --gone: 1ms;
+    }
+    .theater .theater-screen,
+    .theater[open] .theater-screen {
+      scale: 1;
+      transition: none;
+    }
+  }
+
+  /* The maker's ring turns as the brand's own page turns it: once in 40 s. */
+  @media (prefers-reduced-motion: no-preference) {
+    .maker-ring {
+      animation: turn 40s linear infinite;
+    }
+  }
 }

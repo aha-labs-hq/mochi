@@ -1,7 +1,9 @@
+import type { Picture as PictureData } from "../../build/pictures.ts";
 import { Shell } from "../layout.tsx";
 import { Prose } from "../prose.tsx";
+import { scenes, shotMedia } from "../scenes.ts";
 import { superagentArticle } from "../superagent.ts";
-import { DownloadAction } from "../ui.tsx";
+import { Clauses, DownloadAction, Picture, Route } from "../ui.tsx";
 
 /** Examples explain a decision and its handoff; none is a measured customer result. */
 export const workflows = [
@@ -248,71 +250,117 @@ const workflowsIntro = `# Mochi 实际用法：在飞书里查项目、接工作
 
 不是每次讨论都需要新任务，也不是每个答案都值得直接相信。从你现在卡住的一步开始。`;
 
-function Reading({ children }: { children: React.ReactNode }) {
+/** Each usage opens on the moment of the film it belongs to. */
+const stills: Record<
+  (typeof workflows)[number]["slug"],
+  { picture: PictureData; focus: string }
+> = {
+  "feishu-ai-bot": { picture: shotMedia.arrival.last.wide, focus: "50% 30%" },
+  "project-answers": { picture: scenes.waiting, focus: "50% 60%" },
+  "discussion-to-issue": { picture: scenes.morning, focus: "50% 45%" },
+  "scheduled-follow-up": { picture: scenes.clock, focus: "50% 45%" },
+  "chatgpt-in-feishu": {
+    picture: shotMedia.night.last.wide,
+    focus: "50% 25%",
+  },
+};
+
+export function Workflow({ slug }: { slug: string }) {
+  const workflow = workflows.find((item) => item.slug === slug);
+  if (!workflow) throw new Error(`Unknown workflow: ${slug}`);
+  const { picture, focus } = stills[workflow.slug];
   return (
     <Shell>
-      <article className="site-container py-16 md:py-24">
-        <div className="mx-auto max-w-[680px]">{children}</div>
+      <article className="site-container reading">
+        <div
+          className="reading-still"
+          style={{ viewTransitionName: `usage-${workflow.slug}` }}
+        >
+          <Picture
+            picture={picture}
+            alt=""
+            sizes="(min-width: 1400px) 1256px, 92vw"
+            className="size-full object-cover"
+            focus={focus}
+            priority
+          />
+        </div>
+        <div className="reading-measure">
+          <Prose markdown={workflow.markdown} />
+          <section className="reading-end">
+            <h2 className="mb-3 text-title font-semibold">
+              带一件真实的事来试试
+            </h2>
+            <p className="mb-8 text-muted">
+              从你们最近反复解释的一个问题，或一件讨论后没有接续的工作开始。
+              先用一个小任务判断 Mochi 是否适合。
+            </p>
+            <div className="flex flex-wrap items-center gap-x-7 gap-y-4">
+              <DownloadAction />
+              <Route href="/workflows/">看看其他用法</Route>
+            </div>
+          </section>
+        </div>
       </article>
     </Shell>
   );
 }
 
-export function Workflow({ slug }: { slug: string }) {
-  const workflow = workflows.find((item) => item.slug === slug);
-  if (!workflow) throw new Error(`Unknown workflow: ${slug}`);
-  return (
-    <Reading>
-      <Prose markdown={workflow.markdown} />
-      <section className="mt-14 pt-8">
-        <h2 className="mb-4 text-title font-semibold">带一件真实的事来试试</h2>
-        <p className="mb-6 text-muted">
-          从你们最近反复解释的一个问题，或一件讨论后没有接续的工作开始。
-          先用一个小任务判断 Mochi 是否适合。
-        </p>
-        <DownloadAction />
-        <p className="mt-6">
-          <a
-            className="text-primary underline underline-offset-4"
-            href="/workflows/"
-          >
-            看看其他用法
-          </a>
-        </p>
-      </section>
-    </Reading>
-  );
-}
-
 export function Workflows() {
   return (
-    <Reading>
-      <Prose markdown={workflowsIntro} />
-      {workflows.map((workflow) => (
-        <section key={workflow.slug} className="mt-10 pt-8">
+    <Shell>
+      <article className="site-container reading">
+        <div className="max-w-[46rem]">
+          <Prose markdown={workflowsIntro} />
+        </div>
+        <div className="usage">
+          {workflows.map((workflow) => {
+            const { picture, focus } = stills[workflow.slug];
+            return (
+              <section key={workflow.slug} className="usage-item">
+                <div
+                  className="usage-still"
+                  style={{ viewTransitionName: `usage-${workflow.slug}` }}
+                >
+                  <Picture
+                    picture={picture}
+                    alt=""
+                    sizes="(min-width: 900px) 620px, 92vw"
+                    className="size-full object-cover"
+                    focus={focus}
+                    settle
+                  />
+                </div>
+                <div>
+                  <h2>
+                    <a
+                      href={`/workflows/${workflow.slug}/`}
+                      className="usage-link transition-colors hover:text-primary"
+                    >
+                      <Clauses text={workflow.title} />
+                    </a>
+                  </h2>
+                  <p className="mt-4 max-w-[32em] text-muted">
+                    {workflow.description}
+                  </p>
+                </div>
+              </section>
+            );
+          })}
+        </div>
+        <section className="reading-end max-w-[46rem]">
+          <p className="mb-3 text-caption text-muted">Mochi 观点</p>
           <h2 className="mb-4 text-title font-semibold">
             <a
-              className="text-primary underline underline-offset-4"
-              href={`/workflows/${workflow.slug}/`}
+              className="transition-colors hover:text-primary"
+              href={superagentArticle.path}
             >
-              {workflow.title}
+              {superagentArticle.name}
             </a>
           </h2>
-          <p className="text-muted">{workflow.description}</p>
+          <p className="text-muted">{superagentArticle.description}</p>
         </section>
-      ))}
-      <section className="mt-14 pt-8">
-        <p className="mb-3 text-caption text-muted">Mochi 观点</p>
-        <h2 className="mb-4 text-title font-semibold">
-          <a
-            className="text-primary underline underline-offset-4"
-            href={superagentArticle.path}
-          >
-            {superagentArticle.name}
-          </a>
-        </h2>
-        <p className="text-muted">{superagentArticle.description}</p>
-      </section>
-    </Reading>
+      </article>
+    </Shell>
   );
 }

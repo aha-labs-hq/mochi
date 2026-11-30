@@ -37,6 +37,13 @@ const steps: { title: string; body: string; aside: ReactNode }[] = [
   },
 ];
 
+/** The day each step tells, as its messages are dated. */
+const days = threads.week.lines.flatMap((line) =>
+  "moment" in line ? [line.moment] : [],
+);
+if (days.length !== steps.length)
+  throw new Error("Every step tells one day of the week");
+
 /** A slice of the week, for small screens where nothing stays pinned. */
 function slice(from: number, to: number): Thread {
   return { ...threads.week, lines: threads.week.lines.slice(from, to) };
@@ -90,24 +97,18 @@ export function StoryScroll() {
               blocks.current[index] = node;
             }}
             data-step={index}
-            className="flex flex-col justify-center py-10 lg:min-h-[58svh] lg:py-0"
+            className={cn(
+              "story-step flex flex-col justify-center py-12 lg:min-h-[78svh] lg:py-0",
+              index === step && "story-step-current",
+            )}
           >
             <div>
-              <p
-                className={cn(
-                  "mb-4 font-brand text-small text-muted tabular-nums transition-colors duration-300",
-                  index === step && "text-primary",
-                )}
-              >
-                {["把决定留下", "把进展查清", "把后续交代好"][index]}
-              </p>
-              <h3 className="text-[24px] leading-[34px] font-semibold tracking-[-0.01em] md:text-[30px] md:leading-[42px]">
-                {item.title}
-              </h3>
+              <p className="font-song step-day">{days[index]}</p>
+              <h3 className="font-song step-title">{item.title}</h3>
               <p className="mt-5 text-lead text-muted">{item.body}</p>
               <div className="mt-6 text-small text-muted">{item.aside}</div>
             </div>
-            <div className="mt-8 rounded-card bg-card px-4 py-5 shadow-card lg:hidden">
+            <div className="mt-9 rounded-[24px] bg-card px-4 py-6 shadow-card lg:hidden">
               <Transcript
                 thread={slice(
                   index === 0 ? 0 : weekSteps[index - 1]!,
@@ -120,23 +121,21 @@ export function StoryScroll() {
         ))}
       </ol>
       <div className="hidden lg:col-span-7 lg:block">
-        <div className="sticky top-24 flex h-[min(720px,calc(100dvh-128px))] flex-col rounded-card bg-card px-7 pt-7 pb-3 shadow-card">
+        <div className="sticky top-26 flex h-[min(720px,calc(100dvh-144px))] flex-col rounded-[28px] bg-card px-8 pt-8 pb-3 shadow-card">
           <header className="mb-1 pb-4">
             <p className="mb-1.5 text-caption text-muted">
-              示例对话：同一件事的一周
+              示例对话，同一件事的一周
             </p>
             <h3 className="text-[17px] leading-6 font-medium">
               {threads.week.title}
             </h3>
           </header>
-          {/* The scrollable transcript needs a keyboard entry point. */}
+          {/* The page's scroll leads it, so it never takes the wheel itself. */}
           <div
             ref={history}
-            // biome-ignore lint/a11y/noNoninteractiveTabindex: keyboard users scroll this bounded transcript.
-            tabIndex={0}
             role="log"
             aria-label={`对话示例：${threads.week.title}`}
-            className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain py-4 [scrollbar-width:none] [mask-image:linear-gradient(to_bottom,transparent,#000_16px,#000_calc(100%-24px),transparent)]"
+            className="relative min-h-0 flex-1 overflow-hidden py-4 [mask-image:linear-gradient(to_bottom,transparent,#000_16px,#000_calc(100%-24px),transparent)]"
           >
             <Transcript thread={threads.week} shown={shown} inspect={inspect} />
           </div>

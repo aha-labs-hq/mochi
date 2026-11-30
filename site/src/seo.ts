@@ -1,5 +1,6 @@
 import type { Publication, SiteContext } from "./context.ts";
 import { macName, maker, releaseName, tagline } from "./facts.ts";
+import { film } from "./film.ts";
 
 /** Facts shared by visible pages and their search metadata. */
 export interface PageMetadata {
@@ -95,7 +96,8 @@ export function pageHead(
     meta(
       "property",
       "og:image:alt",
-      page.image?.alt ?? `麻薯趴在卡片边沿，卡片上写着 Mochi 麻薯：${tagline}`,
+      page.image?.alt ??
+        `夜里，麻薯趴在亮起的屏幕边沿，旁边写着 Mochi 麻薯：${tagline}`,
     ),
     meta("name", "twitter:card", "summary_large_image"),
     meta("name", "twitter:title", page.title),
@@ -180,7 +182,7 @@ function structuredData(
     },
     primaryImageOfPage: `${origin}${page.image?.path ?? shareImage}`,
     ...(page.path === "/"
-      ? {}
+      ? { video: { "@id": `${origin}/#film` } }
       : { breadcrumb: { "@id": `${origin}${page.path}#breadcrumb` } }),
   };
   const graph: Record<string, unknown>[] = [
@@ -189,6 +191,20 @@ function structuredData(
     application,
     webpage,
   ];
+  // The launch film plays on the home page; its facts are its host's own.
+  if (page.path === "/")
+    graph.push({
+      "@type": "VideoObject",
+      "@id": `${origin}/#film`,
+      name: film.title,
+      description: film.synopsis,
+      thumbnailUrl: `${origin}${shareImage}`,
+      uploadDate: film.uploaded,
+      duration: `PT${Math.floor(film.wide.seconds / 60)}M${film.wide.seconds % 60}S`,
+      contentUrl: film.wide.url,
+      inLanguage: "zh-CN",
+      publisher: { "@id": organization["@id"] },
+    });
   if (page.articleSection) {
     graph.push({
       "@type": "Article",

@@ -25,11 +25,14 @@ export function Transcript({
   typing = false,
   shown,
   inspect,
+  place = false,
 }: {
   thread: Thread;
   typing?: boolean;
   shown?: number;
   inspect(id: string, origin: HTMLAnchorElement): void;
+  /** Only holds its place: the same height, with no one drawn and no links. */
+  place?: boolean;
 }) {
   const settle =
     shown !== undefined &&
@@ -73,13 +76,15 @@ export function Transcript({
             self ? "col-start-3" : "col-start-1",
           )}
         >
-          <Picture
-            picture={avatars[line.speaker]}
-            alt=""
-            sizes="32px"
-            className="size-full"
-            lazy={false}
-          />
+          {!place && (
+            <Picture
+              picture={avatars[line.speaker]}
+              alt=""
+              sizes="32px"
+              className="size-full"
+              lazy={false}
+            />
+          )}
         </span>
         <p
           className={cn(
@@ -100,7 +105,11 @@ export function Transcript({
           )}
         >
           <IntroductionMarkdown
-            content={line.text}
+            content={
+              place
+                ? line.text.replace(/\[([^\]]*)\]\(#[^)]*\)/g, "$1")
+                : line.text
+            }
             typing={typing && line.speaker === "mochi"}
             inspect={inspect}
           />
@@ -238,7 +247,9 @@ export function Conversation({
           observer?.disconnect();
           playing.start();
         },
-        { threshold: 0.35 },
+        // On a phone a whole thread is taller than the screen: its first
+        // lines are enough to begin.
+        { threshold: 0.08, rootMargin: "0px 0px -12% 0px" },
       );
       observer.observe(node);
     }
@@ -282,7 +293,9 @@ export function Conversation({
             read();
         }}
         className={cn(
-          "relative",
+          // Safari lets the last line's margin out of a list held at its
+          // height, and the page would move while it plays.
+          "relative flow-root",
           scroll &&
             "min-h-0 flex-1 overflow-y-auto overscroll-contain [scrollbar-width:none] [mask-image:linear-gradient(to_bottom,transparent,#000_12px,#000_calc(100%-20px),transparent)] py-3",
         )}

@@ -5,6 +5,7 @@ import { readBackStagedPublication } from "./release_readback.ts";
 import { releaseDistribution } from "./release_distribution.ts";
 import type { PublicationChannel } from "./stage_release_publication.ts";
 import { INDEXNOW_ENDPOINT, indexNowSubmission, sitemapUrls } from "../site/build/indexnow.ts";
+import { type PublishedRelease, publishedRelease } from "../site/build/published.ts";
 
 /**
  * The three ways mochi.host is deployed, chosen explicitly:
@@ -16,6 +17,9 @@ import { INDEXNOW_ENDPOINT, indexNowSubmission, sitemapUrls } from "../site/buil
  * Both download pages are built only from a publication that is already
  * uploaded and reads back anonymously. All deploy the same Pages project;
  * none falls back to another.
+ *
+ * Every push to `main` publishes the website again (`publish_site.ts`) with the
+ * installer `site/published.json` names, so a deployment must match that record.
  */
 
 export type SiteDeployment =
@@ -77,6 +81,13 @@ export function requireReleaseDownloadPage(html: string, diskImageUrl: string): 
     throw new Error("The built /download/ page does not link the published Mochi.dmg; nothing was deployed");
 }
 
+/** What is deployed by hand must be what every later push to `main` publishes. */
+export function requirePublishedRecord(record: PublishedRelease | null, deployed: PublishedRelease | null): void {
+  if (JSON.stringify(record) === JSON.stringify(deployed)) return;
+  throw new Error(`site/published.json must name what this deploys, or the next push to main would not publish it. Commit it first: ${
+    JSON.stringify({ schemaVersion: 1, release: deployed })}. Nothing was deployed`);
+}
+
 async function run(command: string[], cwd: string, environment: NodeJS.ProcessEnv = process.env): Promise<void> {
   const child = Bun.spawn(command, { cwd, env: environment, stdin: "ignore", stdout: "inherit", stderr: "inherit" });
   if ((await child.exited) !== 0) throw new Error(`${command.slice(0, 3).join(" ")} failed`);
@@ -91,6 +102,10 @@ async function main(): Promise<void> {
     const { mode: channel, ...publication } = deployment;
     const readback = await readBackStagedPublication({ sourceRoot: root, channel, ...publication });
     if (!readback.accepted) throw new Error(`The publication does not read back: ${readback.failures.join("; ")}`);
+    requirePublishedRecord(await publishedRelease(), {
+      channel, directory: readback.directoryName,
+      manifestSha256: readback.files.find(({ filename }) => filename === "Mochi-Release.json")!.sha256,
+    });
     await buildSite([
       ...(channel === "public-beta" ? ["--public-beta"] : []),
       "--publication", deployment.publicationDetailsPath,
@@ -102,6 +117,7 @@ async function main(): Promise<void> {
     const diskImage = readback.files.find(({ filename }) => filename === "Mochi.dmg")!;
     requireReleaseDownloadPage(await readFile(join(root, "site/dist/download/index.html"), "utf8"), diskImage.url);
   } else {
+    requirePublishedRecord(await publishedRelease(), null);
     await buildSite(["--publication", "site/publication.json"]);
   }
   await run([join(root, "node_modules/.bin/wrangler"), "pages", "deploy", "--cwd", "site", "--branch", "main"], root, {
@@ -109,11 +125,16 @@ async function main(): Promise<void> {
     XDG_CONFIG_HOME: join(process.env.HOME!, ".config/aha-labs"),
     CLOUDFLARE_ACCOUNT_ID: distribution.cloudflareAccountId,
   });
-  await submitIndexNow(join(root, "site/dist/sitemap.xml"));
+  const { accepted, message } = await submitIndexNow(join(root, "site/dist/sitemap.xml"));
+  if (accepted) console.log(message);
+  else {
+    console.error(message);
+    process.exitCode = 1;
+  }
 }
 
 /** Tells the IndexNow engines about every page just deployed. A refusal is reported, not hidden; the deployment stands. */
-async function submitIndexNow(sitemapPath: string): Promise<void> {
+export async function submitIndexNow(sitemapPath: string): Promise<{ accepted: boolean; message: string }> {
   const submission = indexNowSubmission(sitemapUrls(await readFile(sitemapPath, "utf8")));
   const response = await fetch(INDEXNOW_ENDPOINT, {
     method: "POST",
@@ -121,12 +142,12 @@ async function submitIndexNow(sitemapPath: string): Promise<void> {
     body: JSON.stringify(submission),
     signal: AbortSignal.timeout(30_000),
   });
-  if (response.ok) {
-    console.log(`IndexNow accepted ${submission.urlList.length} URLs (HTTP ${response.status})`);
-    return;
-  }
-  console.error(`IndexNow refused the submission with HTTP ${response.status}. The site is deployed; check ${submission.keyLocation} and resubmit.`);
-  process.exitCode = 1;
+  return {
+    accepted: response.ok,
+    message: response.ok
+      ? `IndexNow accepted ${submission.urlList.length} URLs (HTTP ${response.status})`
+      : `IndexNow refused the submission with HTTP ${response.status}. The site is deployed; check ${submission.keyLocation} and resubmit.`,
+  };
 }
 
 if (import.meta.main) await main();

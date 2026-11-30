@@ -1,5 +1,5 @@
-import awawa from "../../controlApp/Resources/AwawaCompanion.png?w=240,480&picture";
-import kiwi from "../../controlApp/Resources/KiwiCompanion.png?w=240,480&picture";
+import awawa from "../../controlApp/Resources/AwawaCompanion.png?w=240,512&picture";
+import kiwi from "../../controlApp/Resources/KiwiCompanion.png?w=240,512&picture";
 import appIcon from "../../controlApp/Resources/MochiAppIcon.png?w=64,128&picture";
 import mochi from "../../controlApp/Resources/MochiCompanion.png?w=256,400,512&picture";
 import sleeping from "../../controlApp/Resources/MochiSleeping.png?w=256,400,512&picture";

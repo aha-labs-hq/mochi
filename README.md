@@ -360,7 +360,7 @@ socket 的闭合命令集由 `src/control/protocol.ts` 唯一维护：`set_bot_e
 
 ## 验证
 
-按 [GitHub 验证合同](docs/github-governance.md#verification) 选择检查：迭代时做局部验证，集成前提交修改，在干净工作树执行 `bun run verify`。它在独立临时 clone 中验收准确 HEAD，把提交/树 SHA、工具版本、结果和带摘要的日志保留在 Git common directory 的 `mochi-verification/`，不覆盖开发产物或重启服务。完整清单只有 `script/verify_suite.sh` 一份；[可选托管 CI](.github/workflows/ci.yml) 改为仅手动调用同一入口，不自动消耗免费额度，也不作为合并前提。GitHub Actions 保持零超额预算。PR 记录真实本地验收证据，不伪造云端绿灯。
+按 [GitHub 验证合同](docs/github-governance.md#verification) 选择检查：迭代时做局部验证，集成前提交修改，在干净工作树执行 `bun run verify`。它在独立临时 clone 中验收准确 HEAD，把提交/树 SHA、工具版本、结果和带摘要的日志保留在 Git common directory 的 `mochi-verification/`，不覆盖开发产物或重启服务。完整清单只有 `script/verify_suite.sh` 一份；[可选托管 CI](.github/workflows/ci.yml) 改为仅手动调用同一入口，不自动消耗免费额度，也不作为合并前提。GitHub Actions 保持零超额预算。PR 记录真实本地验收证据，不伪造云端绿灯。合入 `main` 后，`github:merge` 会[发布官网](docs/github-governance.md#website-publishing)：只发网页，不改变提供下载的安装包。
 
 `bun test` 已包含 Bridge 和 companion 单测。桌面迭代可单独运行 `bun run app:check`、`bun run app:test` 和 `bun run app:test:ui`；原生交互仍须在真实 `Mochi Development.app` 验证。确定性检查不代替真实运行、OAuth、安装、Developer ID 公证或 clean-Mac 发行验收。
 

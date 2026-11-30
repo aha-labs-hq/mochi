@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { type CSSProperties, useEffect, useRef, useState } from "react";
 import type { Picture as PictureData } from "../../build/pictures.ts";
 import { art } from "../media.ts";
 import { cn, Picture } from "../ui.tsx";
@@ -32,9 +32,12 @@ const members: {
 function Member({
   member,
   below,
+  turn,
   motion,
 }: {
   member: (typeof members)[number];
+  /** Who comes up first. */
+  turn: number;
   /** Share of the canvas under the body's cut: it hangs below the shelf. */
   below: number;
   motion: boolean;
@@ -49,17 +52,20 @@ function Member({
     void node.play().catch(() => setPlaying(false));
   };
   return (
-    <li className="flex flex-col items-center">
+    <li
+      className="flex flex-col items-center"
+      style={{ "--turn": turn, "--below": below } as CSSProperties}
+    >
       {/* A percentage margin follows the item's width, which this square
           canvas shares: the body's cut lands exactly on the shelf. */}
       <div
-        className="relative w-full"
+        className="cast-body relative w-full"
         style={{ marginBottom: `${-below * 100}%` }}
       >
         <Picture
           picture={member.picture}
           alt={`${member.name}，${member.animal}`}
-          sizes="(min-width: 1024px) 190px, 30vw"
+          sizes="(min-width: 1024px) 340px, 30vw"
           className={cn("h-auto w-full", playing && "invisible")}
         />
         {live && (
@@ -101,9 +107,13 @@ export function Cast({ shelf }: { shelf: Record<string, { below: number }> }) {
   useEffect(() => setMotion(!prefersStillness()), []);
   return (
     <div>
-      <ul className="grid grid-cols-3 items-end gap-4 border-b border-ink/20">
-        {members.map((member) => (
+      <ul
+        data-arrive=""
+        className="cast-shelf grid grid-cols-3 items-end gap-[4%]"
+      >
+        {members.map((member, index) => (
           <Member
+            turn={index}
             key={member.id}
             member={member}
             below={shelf[member.id]!.below}
@@ -111,11 +121,11 @@ export function Cast({ shelf }: { shelf: Record<string, { below: number }> }) {
           />
         ))}
       </ul>
-      <ul className="mt-5 grid grid-cols-3 gap-4 text-center text-small">
+      <ul className="mt-6 grid grid-cols-3 gap-[4%] text-center">
         {members.map((member) => (
           <li key={member.id}>
-            <span className="font-medium">{member.name}</span>
-            <span className="text-muted"> · {member.animal}</span>
+            <p className="text-[1.0625rem] font-semibold">{member.name}</p>
+            <p className="text-small">{member.animal}</p>
           </li>
         ))}
       </ul>
